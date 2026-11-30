@@ -32,7 +32,8 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
 
     static native void nativeTouch(long buttons, int sticksOn, float lx, float ly, float rx, float ry);
     static native void nativeTouchPoint(int action, float x, float y, long timeNs, int viewWidth, int viewHeight);
-    static native void nativePad(float deadzone, float trigger, int rightAxes, long[] combos, long[] mapping);
+    static native void nativePad(float deadzone, float trigger, int rightAxes, long[] combos, long[] comboHolds,
+                                 long[] mapping, long[] mappingTaps);
     static native void nativeTextAnswer(int serial, String text);
     static native void nativeTurbo(boolean on);
     // Load after the NativeActivity has configured the game paths and driver environment.
@@ -387,7 +388,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     void applyPad() {
         try {
             nativePad(controls.padDeadzone / 100f, controls.trigger / 100f, controls.rightAxes, controls.padCombos(),
-                    controls.padMapping());
+                    controls.padComboHolds(), controls.padMapping(), controls.padMappingTaps());
         } catch (UnsatisfiedLinkError e) {
             System.err.println("[controles] el loader no tiene nativePad: " + e);
         }

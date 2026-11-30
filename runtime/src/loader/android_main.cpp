@@ -338,6 +338,11 @@ std::atomic<int32_t> g_touch_sticks[4] = {};
 std::atomic<uint64_t> g_axis_forced{0};
 std::atomic<uint32_t> g_forced_sticks{0};
 constexpr uint64_t kStickDirs = 0xFFull << 16;
+// Bit i: the i-th pad combo's buttons were held on the last publish(), so its tap only fires on the rising edge.
+uint64_t g_combo_triggered = 0;
+// Hat and trigger keys mapped to a hold + tap combo: their taps fire when they go down, not on every motion event.
+std::map<int32_t, bool> g_axis_keys_pressed;
+std::mutex g_axis_keys_mutex;
 
 // Ajustes del mando físico, del menú de controles (GameActivity.nativePad): la zona muerta de los sticks (radial), desde
 // dónde un gatillo analógico cuenta como ZL / ZR, dónde está el stick derecho, y los combos: un botón (o dos a la vez)
@@ -347,21 +352,31 @@ struct PadSettings {
     float deadzone = 0.12f, trigger = 0.35f;
     int right_axes = kAxesAuto;
     std::vector<std::pair<uint64_t, uint64_t>> combos;  // (los botones del mando que lo disparan, los que pulsa)
+    // Parallel to combos: in a hold + tap combo the first button stays down and the others are tapped once when it
+    // starts. 0: a normal combo, with all of its buttons held together.
+    std::vector<uint64_t> combo_holds;
     // Button mapping (the settings menu): a controller key that presses these buttons instead of its usual one.
     // Analog triggers are read as BUTTON_L2 / BUTTON_R2 here and a hat as the DPAD keys, so they can be mapped too.
     std::vector<std::pair<int32_t, uint64_t>> mapping;
+    // Parallel to mapping: buttons tapped once when that key goes down (a hold + tap combo's key).
+    std::vector<uint64_t> mapping_taps;
 };
 std::mutex g_pad_mutex;
 PadSettings g_pad;
 
-// The buttons a mapped key presses; false if the key keeps its usual meaning
-bool mapped_key(int32_t keycode, uint64_t* out) {
+// The buttons a mapped key presses, and the ones it only taps on the way down; false if the key keeps its usual meaning
+bool mapped_key(int32_t keycode, uint64_t* out, uint64_t* taps) {
     std::lock_guard lock(g_pad_mutex);
     bool any = false;
-    uint64_t bits = 0;
-    for (const auto& [key, buttons] : g_pad.mapping)
-        if (key == keycode) any = true, bits |= buttons;
+    uint64_t bits = 0, tap_bits = 0;
+    for (size_t i = 0; i < g_pad.mapping.size(); i++)
+        if (g_pad.mapping[i].first == keycode) {
+            any = true;
+            bits |= g_pad.mapping[i].second;
+            if (i < g_pad.mapping_taps.size()) tap_bits |= g_pad.mapping_taps[i];
+        }
     *out = bits;
+    *taps = tap_bits;
     return any;
 }
 
@@ -387,21 +402,35 @@ void force_sticks(uint64_t dirs) {
 }
 
 std::mutex g_publish_mutex;
+void latch(uint64_t bits);
 void publish() {
     std::lock_guard lock(g_publish_mutex);
-    uint64_t pad = g_key_buttons | g_axis_buttons, out = 0;
+    uint64_t pad = g_key_buttons | g_axis_buttons, out = 0, triggered = 0, tapped = 0;
     {
         std::lock_guard pad_lock(g_pad_mutex);
         // Un combo cambia los botones que lo disparan por los suyos; con dos combos sobre el mismo botón, el de más
         // botones primero (L+R antes que L solo), que el usuario los pone en ese orden en el menú
-        for (const auto& [chord, buttons] : g_pad.combos)
-            if (chord && (pad & chord) == chord) pad &= ~chord, out |= buttons;
+        for (size_t i = 0; i < g_pad.combos.size(); i++) {
+            const auto& [chord, buttons] = g_pad.combos[i];
+            if (!chord || (pad & chord) != chord) continue;
+            const uint64_t held = i < g_pad.combo_holds.size() ? g_pad.combo_holds[i] : 0;
+            if (held) {
+                // Hold + tap: the first button stays down while the combo is triggered; the rest fire once at its start
+                out |= held;
+                if (!(g_combo_triggered & (1ull << i))) tapped |= buttons & ~held;
+                triggered |= 1ull << i;
+            } else
+                out |= buttons;
+            pad &= ~chord;
+        }
         pad |= out;
+        g_combo_triggered = triggered;
     }
+    if (tapped) latch(tapped);
     const uint64_t touch = g_touch_buttons;
     g_input.buttons = pad | g_auto_buttons | touch;
     // (a real stick's directions are in pad too, from g_axis_buttons: those don't count, only what was mapped)
-    force_sticks((g_key_buttons | g_axis_forced | out | touch) & kStickDirs);
+    force_sticks((g_key_buttons | g_axis_forced | out | touch | g_input.latched.load()) & kStickDirs);
     record_input();
 }
 
@@ -617,18 +646,18 @@ int32_t on_input(android_app* app, AInputEvent* event) {
         const int32_t keycode = AKeyEvent_getKeyCode(event);
         const bool face = keycode == AKEYCODE_BUTTON_A || keycode == AKEYCODE_BUTTON_B || keycode == AKEYCODE_BUTTON_X ||
                           keycode == AKEYCODE_BUTTON_Y;
-        uint64_t bit = 0;
-        if (!mapped_key(keycode, &bit))
+        uint64_t bit = 0, taps = 0;
+        if (!mapped_key(keycode, &bit, &taps))
             bit = button_for(keycode, face && xbox_layout(app->activity, AInputEvent_getDeviceId(event)));
         static int logged = 0;  // DEPURACIÓN: las primeras teclas que llegan (de qué dispositivo)
         if (logged++ < 12)
             printf("[entrada] tecla %d acción %d dispositivo %d fuente %#x -> %#llx (en %p)\n", AKeyEvent_getKeyCode(event),
                    AKeyEvent_getAction(event), AInputEvent_getDeviceId(event), AInputEvent_getSource(event),
                    static_cast<unsigned long long>(bit), static_cast<void*>(&g_input));
-        if (!bit) return 0;
+        if (!bit && !taps) return 0;
         if (AKeyEvent_getAction(event) == AKEY_EVENT_ACTION_DOWN) {
             g_key_buttons |= bit;
-            latch(bit);
+            latch(bit | taps);
         }
         else if (AKeyEvent_getAction(event) == AKEY_EVENT_ACTION_UP)
             g_key_buttons &= ~bit;
@@ -692,9 +721,20 @@ int32_t on_input(android_app* app, AInputEvent* event) {
         uint64_t b = 0;
         // (each one through the button mapping, as the key it stands for)
         auto press = [&](bool on, int32_t key, uint64_t usual) {
+            bool rising = false;
+            {
+                std::lock_guard lock(g_axis_keys_mutex);
+                bool& was = g_axis_keys_pressed[key];
+                rising = on && !was;
+                was = on;
+            }
             if (!on) return;
-            uint64_t bits = 0;
-            b |= mapped_key(key, &bits) ? bits : usual;
+            uint64_t bits = 0, taps = 0;
+            if (mapped_key(key, &bits, &taps)) {
+                b |= bits;
+                if (rising && taps) latch(taps);
+            } else
+                b |= usual;
         };
         press(hx < -0.5f, AKEYCODE_DPAD_LEFT, kLeft);
         press(hx > 0.5f, AKEYCODE_DPAD_RIGHT, kRight);
@@ -802,7 +842,9 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivi
 extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivity_nativePad(JNIEnv* env, jclass, jfloat deadzone,
                                                                                             jfloat trigger, jint right_axes,
                                                                                             jlongArray combos,
-                                                                                            jlongArray mapping) {
+                                                                                            jlongArray combo_holds,
+                                                                                            jlongArray mapping,
+                                                                                            jlongArray mapping_taps) {
     PadSettings set;
     set.deadzone = std::fmin(0.6f, std::fmax(0.0f, deadzone));
     set.trigger = std::fmin(0.95f, std::fmax(0.05f, trigger));
@@ -815,6 +857,14 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivi
             env->ReleaseLongArrayElements(combos, p, JNI_ABORT);
         }
     }
+    if (combo_holds) {
+        const jsize n = env->GetArrayLength(combo_holds);
+        if (jlong* p = env->GetLongArrayElements(combo_holds, nullptr)) {
+            for (jsize k = 0; k < n; k++) set.combo_holds.push_back(static_cast<uint64_t>(p[k]));
+            env->ReleaseLongArrayElements(combo_holds, p, JNI_ABORT);
+        }
+    }
+    set.combo_holds.resize(set.combos.size(), 0);
     if (mapping) {
         const jsize n = env->GetArrayLength(mapping);
         if (jlong* p = env->GetLongArrayElements(mapping, nullptr)) {
@@ -823,6 +873,14 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivi
             env->ReleaseLongArrayElements(mapping, p, JNI_ABORT);
         }
     }
+    if (mapping_taps) {
+        const jsize n = env->GetArrayLength(mapping_taps);
+        if (jlong* p = env->GetLongArrayElements(mapping_taps, nullptr)) {
+            for (jsize k = 0; k < n; k++) set.mapping_taps.push_back(static_cast<uint64_t>(p[k]));
+            env->ReleaseLongArrayElements(mapping_taps, p, JNI_ABORT);
+        }
+    }
+    set.mapping_taps.resize(set.mapping.size(), 0);
     {
         std::lock_guard lock(g_pad_mutex);
         g_pad = std::move(set);
@@ -832,6 +890,14 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivi
                g_pad.combos.size());
         for (const auto& [key, buttons] : g_pad.mapping)
             printf("[input] controller key %d mapped to %#llx\n", key, static_cast<unsigned long long>(buttons));
+    }
+    {
+        std::lock_guard lock(g_axis_keys_mutex);
+        g_axis_keys_pressed.clear();  // (a key held while its mapping changed would miss its next rising edge)
+    }
+    {
+        std::lock_guard lock(g_publish_mutex);
+        g_combo_triggered = 0;  // (the combos changed: a trigger still held must tap again)
     }
     g_key_buttons = 0;  // (a key held while its mapping changed would stay pressed)
     publish();

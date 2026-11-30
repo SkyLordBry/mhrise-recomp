@@ -167,6 +167,7 @@ final class TouchPad extends View {
     }
 
     private static final int MAX_FINGERS = 10;
+    private static final long COMBO_TAP_MS = 90;  // how long the tap part of a hold + tap combo stays down
     private static final class Finger {
         int id = -1;
         Ctl ctl;          // null: no es de ningún control (va al HUD, si es el primero)
@@ -190,6 +191,8 @@ final class TouchPad extends View {
     };
     private final Finger[] fingers = new Finger[MAX_FINGERS];
     private long pulse;  // L3 / R3 de un toque corto en un stick, unos instantes
+    private final long[] comboTapUntil = new long[Controls.COMBOS];  // hold + tap: when the tap part ends
+    private final Runnable comboTapStop = this::update;
     private final boolean[] latched = new boolean[Ctl.values().length];  // tap to hold: pressed until tapped again
     private float lx, ly, rx, ry;
     private int sticksOn;
@@ -443,15 +446,25 @@ final class TouchPad extends View {
             return;
         }
         if (c == Ctl.MENU || c == Ctl.MOD) return;  // (al soltarlo)
-        if (cfg.hold[c.ordinal()]) {  // (tap to hold: each new touch flips it; the finger itself presses nothing)
+        final long held = c.combo() ? cfg.comboHold[c.comboIndex()] : 0;
+        if (held != 0) {
+            // Hold + tap: the finger keeps the first button down, and the others fire once when it lands
+            final long tap = cfg.comboTap(c.comboIndex());
+            f.mask = held;
+            if (first && tap != 0) {
+                comboTapUntil[c.comboIndex()] = SystemClock.uptimeMillis() + COMBO_TAP_MS;
+                removeCallbacks(comboTapStop);
+                postDelayed(comboTapStop, COMBO_TAP_MS);
+            }
+        } else if (cfg.hold[c.ordinal()]) {  // (tap to hold: each new touch flips it; the finger itself presses nothing)
             f.mask = 0;
             if (first) {
                 latched[c.ordinal()] = !latched[c.ordinal()];
                 host.tick();
             }
             return;
-        }
-        f.mask = cfg.buttons(c);
+        } else
+            f.mask = cfg.buttons(c);
         if (first || f.mask != 0) host.tick();
     }
 
@@ -564,9 +577,13 @@ final class TouchPad extends View {
 
     private void update(boolean moving) {
         long buttons = pulse;
+        final long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < Controls.COMBOS; i++)
+            if (comboTapUntil[i] > now) buttons |= cfg.comboTap(i);
         if (!editing)
             for (Ctl c : Ctl.values())
-                if (latched[c.ordinal()] && cfg.hold[c.ordinal()] && active(c)) buttons |= cfg.buttons(c);
+                if (latched[c.ordinal()] && cfg.hold[c.ordinal()] && active(c)
+                        && !(c.combo() && cfg.comboHold[c.comboIndex()] != 0)) buttons |= cfg.buttons(c);
         int on = 0;
         for (Finger f : fingers) {
             if (f.id < 0 || f.ctl == null || editing) continue;
@@ -619,7 +636,8 @@ final class TouchPad extends View {
             boolean left = ctl == Ctl.LSTICK, right = ctl == Ctl.RSTICK;
             long clickBit = left || ctl == Ctl.L3 ? Controls.LSTICK : right || ctl == Ctl.R3 ? Controls.RSTICK : 0;
             boolean down = live && !left && !right && ctl != Ctl.DPAD &&
-                    (pressed(ctl) || (latched[k] && cfg.hold[k]));
+                    (pressed(ctl) || (latched[k] && cfg.hold[k]
+                            && !(ctl.combo() && cfg.comboHold[ctl.comboIndex()] != 0)));
             boolean held = live && ((left && (sticksOn & 1) != 0) || (right && (sticksOn & 2) != 0));
             int dirs = live && ctl == Ctl.DPAD ? dpadHeld() : 0;
             float x = live && left ? lx : live && right ? rx : 0;
@@ -858,7 +876,7 @@ final class TouchPad extends View {
             if (shape == 0) shape = ctl.combo() && !single(ctl) ? 2 : 1;
             String text = cfg.label[k] != null ? cfg.label[k]
                     : ctl.combo() ? Controls.names(cfg.combo[ctl.comboIndex()]) : buttonText(ctl);
-            glyphs.custom(c, x, y, r, shape, cfg.icon[k], text, cfg.hold[k], down, a, Controls.COLOR_FILLS[cfg.color[k]],
+            glyphs.custom(c, x, y, r, shape, cfg.icon[k], text, holdMark(ctl), down, a, Controls.COLOR_FILLS[cfg.color[k]],
                     picture, cfg.outline[k] / 100f, cfg.fit[k]);
             return;
         }
@@ -906,6 +924,11 @@ final class TouchPad extends View {
     }
 
     private boolean single(Ctl ctl) { return ctl.combo() && Long.bitCount(cfg.combo[ctl.comboIndex()]) == 1; }
+
+    // A hold + tap combo presses while held, so the tap-to-hold dot would be misleading on it
+    private boolean holdMark(Ctl ctl) {
+        return cfg.hold[ctl.ordinal()] && !(ctl.combo() && cfg.comboHold[ctl.comboIndex()] != 0);
+    }
 
     private static String buttonText(Ctl c) {
         switch (c) {

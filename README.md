@@ -123,9 +123,11 @@ may stutter while its shaders are translated and compiled; they are cached for t
     to share; places are fractions of the screen, so it fits another phone.
   - *Combos:* up to eight. Each presses several buttons at once (A+X, say, or a stick direction: LS↑ holds the left
     stick all the way up), from its own button on the screen and, if you
-    choose one, from a controller button or a pair of them (L3, −+R…). One of a single button is called *Button n* and
-    looks like that button; one of several, *Combo n*. Under *Controller → Added buttons and combos* each can also get
-    any key of a controller or a keyboard.
+    choose one, from a controller button or a pair of them (L3, −+R…). Its *Mode* can also be *Hold + tap*: pick the
+    button that stays pressed and the others fire as a short tap when the combo starts (hold ZL, tap A, for example).
+    It works from the screen button, a controller trigger or a mapped key. One of a single button is called *Button n*
+    and looks like that button; one of several, *Combo n*. Under *Controller → Added buttons and combos* each can also
+    get any key of a controller or a keyboard.
   - *Controller:* the sticks' dead zone, how far an analog trigger travels before it is ZL / ZR, and where the right stick
     is read from. *By controller* picks Z/RZ or RX/RY from the axes each pad says it has, with triggers on LTRIGGER /
     RTRIGGER, BRAKE / GAS or Z/RZ, so Xbox, DualSense and generic pads all work. The log says what it chose for each pad.

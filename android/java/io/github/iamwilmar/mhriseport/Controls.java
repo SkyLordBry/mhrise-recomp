@@ -116,6 +116,9 @@ final class Controls {
     boolean grid = false;  // the layout editor's grid: shown, and what's dragged snaps to it
     // Los combos
     final long[] combo = new long[COMBOS];     // los botones que pulsa (0: ninguno, y no sale en pantalla)
+    // Hold + tap combos: the button that stays pressed while the combo is fired; the others fire as a short tap.
+    // 0: a normal combo, with all of its buttons pressed together.
+    final long[] comboHold = new long[COMBOS];
     // Button mapping: the controller key (an Android keycode) that presses each of BUTTONS instead of its own
     // (0: the usual one). Analog triggers count as L2 / R2 and a hat as the d-pad keys (android_main.cpp).
     final int[] mapKey = new int[BUTTONS.length];
@@ -204,6 +207,9 @@ final class Controls {
         return (single ? "Button " : "Combo ") + n;
     }
 
+    // In a hold + tap combo, these fire as a short tap when the combo starts
+    long comboTap(int i) { return combo[i] & ~comboHold[i]; }
+
     // A control's name in the menus (combos by comboName)
     String name(Ctl c) { return c.combo() ? comboName(c.comboIndex()) : label(c); }
 
@@ -238,6 +244,7 @@ final class Controls {
         for (int i = 0; i < BUTTONS.length; i++) mapKey[i] = prefs.getInt("map_key" + i, 0);
         for (int i = 0; i < COMBOS; i++) {
             combo[i] = prefs.getLong("combo" + i, 0);
+            comboHold[i] = Long.lowestOneBit(prefs.getLong("combo_hold" + i, 0) & combo[i]);
             comboPad[i] = prefs.getLong("combo_mando" + i, 0);
             comboKey[i] = prefs.getInt("combo_key" + i, 0);
         }
@@ -304,7 +311,8 @@ final class Controls {
                 .putBoolean("camera_swipe", cameraSwipe).putInt("swipe_speed", swipeSpeed).putBoolean("grid", grid)
                 .putString("disposicion", layout.toString()).putInt("layout_version", 2);
         for (int i = 0; i < COMBOS; i++)
-            e.putLong("combo" + i, combo[i]).putLong("combo_mando" + i, comboPad[i]).putInt("combo_key" + i, comboKey[i]);
+            e.putLong("combo" + i, combo[i]).putLong("combo_hold" + i, comboHold[i]).putLong("combo_mando" + i, comboPad[i])
+                    .putInt("combo_key" + i, comboKey[i]);
         for (Ctl c : Ctl.values()) {
             String l = label[c.ordinal()];
             if (l == null || l.isEmpty()) e.remove("label_" + c.name());
@@ -351,7 +359,8 @@ final class Controls {
                     .put("color", color[k]).put("image", image[k]).put("outline", outline[k]).put("fit", fit[k]);
             if (label[k] != null) e.put("label", label[k]);
             if (c.combo())
-                e.put("buttons", combo[c.comboIndex()]).put("pad", comboPad[c.comboIndex()]).put("key", comboKey[c.comboIndex()]);
+                e.put("buttons", combo[c.comboIndex()]).put("pad", comboPad[c.comboIndex()])
+                        .put("key", comboKey[c.comboIndex()]).put("holdButtons", comboHold[c.comboIndex()]);
             controls.put(c.name(), e);
         }
         o.put("controls", controls);
@@ -398,6 +407,7 @@ final class Controls {
                 combo[c.comboIndex()] = e.optLong("buttons", 0);
                 comboPad[c.comboIndex()] = e.optLong("pad", 0);
                 comboKey[c.comboIndex()] = e.optInt("key", 0);
+                comboHold[c.comboIndex()] = Long.lowestOneBit(e.optLong("holdButtons", 0) & combo[c.comboIndex()]);
             }
         }
     }
@@ -439,7 +449,7 @@ final class Controls {
 
     // The editor's Delete: an added button goes, with its controller buttons and its look (its place is free for Add)
     void removeButton(int k) {
-        combo[k] = comboPad[k] = 0;
+        combo[k] = comboPad[k] = comboHold[k] = 0;
         comboKey[k] = 0;
         int o = Ctl.COMBO1.ordinal() + k;
         place[o] = HOME[o].clone();
@@ -473,6 +483,20 @@ final class Controls {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    // One entry per pair from padCombos(): the button held in a hold + tap combo (0: all buttons together)
+    long[] padComboHolds() {
+        long[] out = new long[COMBOS];
+        int n = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < COMBOS; i++) {
+                if (comboPad[i] == 0 || combo[i] == 0) continue;
+                boolean two = Long.bitCount(comboPad[i]) > 1;
+                if ((pass == 0) != two) continue;
+                out[n++] = comboHold[i];
+            }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
     // The button mapping for the loader: pairs (keycode, the buttons it presses)
     long[] padMapping() {
         long[] out = new long[(BUTTONS.length + COMBOS) * 2];
@@ -482,10 +506,25 @@ final class Controls {
             out[n++] = mapKey[i];
             out[n++] = BUTTONS[i];
         }
-        for (int i = 0; i < COMBOS; i++) {  // (an added button's or a combo's key: it presses all of its buttons)
+        for (int i = 0; i < COMBOS; i++) {  // (a hold + tap combo's key holds only its first button)
             if (comboKey[i] == 0 || combo[i] == 0) continue;
             out[n++] = comboKey[i];
-            out[n++] = combo[i];
+            out[n++] = comboHold[i] != 0 ? comboHold[i] : combo[i];
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    // One entry per pair from padMapping(): buttons tapped once when that key goes down (hold + tap combos)
+    long[] padMappingTaps() {
+        long[] out = new long[BUTTONS.length + COMBOS];
+        int n = 0;
+        for (int i = 0; i < BUTTONS.length; i++) {
+            if (mapKey[i] == 0) continue;
+            out[n++] = 0;
+        }
+        for (int i = 0; i < COMBOS; i++) {  // (one tap entry for every mapped key, 0 for the ones that stay held)
+            if (comboKey[i] == 0 || combo[i] == 0) continue;
+            out[n++] = comboHold[i] != 0 ? comboTap(i) : 0;
         }
         return java.util.Arrays.copyOf(out, n);
     }
