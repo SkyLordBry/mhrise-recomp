@@ -119,6 +119,11 @@ final class Controls {
     // Hold + tap combos: the button that stays pressed while the combo is fired; the others tap repeatedly.
     // 0: a normal combo, with all of its buttons pressed together.
     final long[] comboHold = new long[COMBOS];
+    // How long one full tap takes in a hold + tap combo (down + up), in milliseconds. Slower is easier to see.
+    final int[] comboTapMs = new int[COMBOS];
+    static final int DEFAULT_TAP_MS = 500;
+    static final int MIN_TAP_MS = 150, MAX_TAP_MS = 3000;
+    static final int[] TAP_MS_CHOICES = {300, 500, 750, 1000, 1500, 2000};
     // Button mapping: the controller key (an Android keycode) that presses each of BUTTONS instead of its own
     // (0: the usual one). Analog triggers count as L2 / R2 and a hat as the d-pad keys (android_main.cpp).
     final int[] mapKey = new int[BUTTONS.length];
@@ -245,6 +250,7 @@ final class Controls {
         for (int i = 0; i < COMBOS; i++) {
             combo[i] = prefs.getLong("combo" + i, 0);
             comboHold[i] = Long.lowestOneBit(prefs.getLong("combo_hold" + i, 0) & combo[i]);
+            comboTapMs[i] = clampInt(prefs.getInt("combo_tap_ms" + i, DEFAULT_TAP_MS), MIN_TAP_MS, MAX_TAP_MS);
             comboPad[i] = prefs.getLong("combo_mando" + i, 0);
             comboKey[i] = prefs.getInt("combo_key" + i, 0);
         }
@@ -312,7 +318,7 @@ final class Controls {
                 .putString("disposicion", layout.toString()).putInt("layout_version", 2);
         for (int i = 0; i < COMBOS; i++)
             e.putLong("combo" + i, combo[i]).putLong("combo_hold" + i, comboHold[i]).putLong("combo_mando" + i, comboPad[i])
-                    .putInt("combo_key" + i, comboKey[i]);
+                    .putInt("combo_key" + i, comboKey[i]).putInt("combo_tap_ms" + i, comboTapMs[i]);
         for (Ctl c : Ctl.values()) {
             String l = label[c.ordinal()];
             if (l == null || l.isEmpty()) e.remove("label_" + c.name());
@@ -360,7 +366,8 @@ final class Controls {
             if (label[k] != null) e.put("label", label[k]);
             if (c.combo())
                 e.put("buttons", combo[c.comboIndex()]).put("pad", comboPad[c.comboIndex()])
-                        .put("key", comboKey[c.comboIndex()]).put("holdButtons", comboHold[c.comboIndex()]);
+                        .put("key", comboKey[c.comboIndex()]).put("holdButtons", comboHold[c.comboIndex()])
+                        .put("tapMs", comboTapMs[c.comboIndex()]);
             controls.put(c.name(), e);
         }
         o.put("controls", controls);
@@ -408,6 +415,7 @@ final class Controls {
                 comboPad[c.comboIndex()] = e.optLong("pad", 0);
                 comboKey[c.comboIndex()] = e.optInt("key", 0);
                 comboHold[c.comboIndex()] = Long.lowestOneBit(e.optLong("holdButtons", 0) & combo[c.comboIndex()]);
+                comboTapMs[c.comboIndex()] = clampInt(e.optInt("tapMs", DEFAULT_TAP_MS), MIN_TAP_MS, MAX_TAP_MS);
             }
         }
     }
@@ -450,6 +458,7 @@ final class Controls {
     // The editor's Delete: an added button goes, with its controller buttons and its look (its place is free for Add)
     void removeButton(int k) {
         combo[k] = comboPad[k] = comboHold[k] = 0;
+        comboTapMs[k] = DEFAULT_TAP_MS;
         comboKey[k] = 0;
         int o = Ctl.COMBO1.ordinal() + k;
         place[o] = HOME[o].clone();
@@ -497,6 +506,20 @@ final class Controls {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    // One entry per pair from padCombos(): the tap interval of a hold + tap combo (0: a normal combo)
+    long[] padComboTapMs() {
+        long[] out = new long[COMBOS];
+        int n = 0;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < COMBOS; i++) {
+                if (comboPad[i] == 0 || combo[i] == 0) continue;
+                boolean two = Long.bitCount(comboPad[i]) > 1;
+                if ((pass == 0) != two) continue;
+                out[n++] = comboHold[i] != 0 ? comboTapMs[i] : 0;
+            }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
     // The button mapping for the loader: pairs (keycode, the buttons it presses)
     long[] padMapping() {
         long[] out = new long[(BUTTONS.length + COMBOS) * 2];
@@ -525,6 +548,21 @@ final class Controls {
         for (int i = 0; i < COMBOS; i++) {  // (one tap entry for every mapped key, 0 for the ones that stay held)
             if (comboKey[i] == 0 || combo[i] == 0) continue;
             out[n++] = comboHold[i] != 0 ? comboTap(i) : 0;
+        }
+        return java.util.Arrays.copyOf(out, n);
+    }
+
+    // One entry per pair from padMapping(): the tap interval of a hold + tap combo's key (0: no taps)
+    long[] padMappingTapMs() {
+        long[] out = new long[BUTTONS.length + COMBOS];
+        int n = 0;
+        for (int i = 0; i < BUTTONS.length; i++) {
+            if (mapKey[i] == 0) continue;
+            out[n++] = 0;
+        }
+        for (int i = 0; i < COMBOS; i++) {
+            if (comboKey[i] == 0 || combo[i] == 0) continue;
+            out[n++] = comboHold[i] != 0 ? comboTapMs[i] : 0;
         }
         return java.util.Arrays.copyOf(out, n);
     }

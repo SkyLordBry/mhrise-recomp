@@ -1103,7 +1103,7 @@ final class SettingsMenu {
             String tap = Controls.names(cfg.combo[k] & ~cfg.comboHold[k]);
             if (tap.isEmpty()) tap = tr("None", "无");
             String hold = cfg.comboHold[k] == 0 ? "" : tr("  ·  hold: ", "  ·  长按：") + Controls.names(cfg.comboHold[k])
-                    + tr("  tap: ", "  点按：") + tap;
+                    + tr("  tap: ", "  点按：") + tap + "  ·  " + tapName(cfg.comboTapMs[k]);
             String value = cfg.combo[k] == 0 ? tr("None", "无")
                                              : Controls.names(cfg.combo[k]) + hold + (cfg.comboPad[k] != 0
                                                        ? tr("  ·  pad: ", "  ·  手柄：") + Controls.names(cfg.comboPad[k]) : "")
@@ -1577,6 +1577,13 @@ final class SettingsMenu {
 
     // ---- combo editor ---------------------------------------------------------------------------------------------------
 
+    private static String tapName(int ms) {
+        String s = String.format(java.util.Locale.US, "%.2f", ms / 1000f);
+        while (s.endsWith("0")) s = s.substring(0, s.length() - 1);
+        if (s.endsWith(".")) s = s.substring(0, s.length() - 1);
+        return s + " s";
+    }
+
     void editCombo(int k) {
         final Dialog d = new Dialog(activity);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -1596,6 +1603,7 @@ final class SettingsMenu {
         final long[] padMask = {cfg.comboPad[k]};
         final boolean[] holdTap = {cfg.comboHold[k] != 0};
         final long[] holdMask = {cfg.comboHold[k] != 0 ? cfg.comboHold[k] : Long.lowestOneBit(cfg.combo[k])};
+        final int[] tapMs = {cfg.comboTapMs[k]};
 
         final TextView heldValue = text("", 16, GOLD, false);
         final LinearLayout heldRow = rowView(tr("Held button", "长按按键"), heldValue,
@@ -1633,6 +1641,27 @@ final class SettingsMenu {
             });
         });
 
+        // How often the other buttons tap: a full down + up cycle, in seconds
+        final TextView tapValue = text("", 16, GOLD, false);
+        final LinearLayout tapRow = rowView(tr("Tap speed", "点按间隔"), tapValue,
+                tr("How often the other buttons tap while the combo is held. A slower speed is easier to see.",
+                        "按住组合键时，其他按键的重复点按间隔。越慢越容易看清。"));
+        final Runnable showTap = () -> tapValue.setText(tapName(tapMs[0]) + "  ▾");
+        showTap.run();
+        tapRow.setVisibility(holdTap[0] ? View.VISIBLE : View.GONE);
+        tapRow.setOnClickListener(v -> {
+            final String[] names = new String[Controls.TAP_MS_CHOICES.length];
+            int at = 0;
+            for (int i = 0; i < names.length; i++) {
+                names[i] = tapName(Controls.TAP_MS_CHOICES[i]);
+                if (Controls.TAP_MS_CHOICES[i] == tapMs[0]) at = i;
+            }
+            dropDown(tr("Tap speed", "点按间隔"), names, at, i -> {
+                tapMs[0] = Controls.TAP_MS_CHOICES[i];
+                showTap.run();
+            });
+        });
+
         final String[] modes = {tr("All at once", "同时按下"), tr("Hold + tap", "长按 + 点按")};
         final TextView modeValue = text("", 16, GOLD, false);
         LinearLayout modeRow = rowView(tr("Mode", "模式"), modeValue,
@@ -1646,9 +1675,11 @@ final class SettingsMenu {
             showMode.run();
             showHeld.run();
             heldRow.setVisibility(holdTap[0] ? View.VISIBLE : View.GONE);
+            tapRow.setVisibility(holdTap[0] ? View.VISIBLE : View.GONE);
         }));
         box.addView(modeRow);
         box.addView(heldRow);
+        box.addView(tapRow);
 
         // buttons in rows of eight: tap one to add or remove it
         LinearLayout grid = new LinearLayout(activity);
@@ -1682,8 +1713,8 @@ final class SettingsMenu {
         // the controller button that fires it: one of Controls.PAD_TRIGGERS, picked from a drop-down
         final TextView padValue = text("", 16, GOLD, false);
         LinearLayout padRow = rowView(tr("Controller button", "手柄触发键"), padValue,
-                tr("While it is held, the game gets the combo's buttons (or its held button and one tap) instead of it.",
-                        "按住此键时，游戏收到组合中的按键（长按 + 点按时为长按按键和一次点按）。"));
+                tr("While it is held, the game gets the combo's buttons (or its held button and taps) instead of it.",
+                        "按住此键时，游戏收到组合中的按键（长按 + 点按时为长按按键和重复点按）。"));
         Runnable showPad = () -> padValue.setText((padMask[0] == 0 ? tr("None", "无") : Controls.names(padMask[0])) + "  ▾");
         showPad.run();
         padRow.setOnClickListener(v -> {
@@ -1706,6 +1737,7 @@ final class SettingsMenu {
         clear.setOnClickListener(v -> {
             cfg.combo[k] = 0;
             cfg.comboHold[k] = 0;
+            cfg.comboTapMs[k] = Controls.DEFAULT_TAP_MS;
             cfg.comboPad[k] = 0;
             d.dismiss();
             changed();
@@ -1716,6 +1748,7 @@ final class SettingsMenu {
             cfg.combo[k] = mask[0];
             cfg.comboHold[k] = holdTap[0] && mask[0] != 0 ? holdMask[0] & mask[0] : 0;
             if (holdTap[0] && cfg.comboHold[k] == 0) cfg.comboHold[k] = Long.lowestOneBit(mask[0]);
+            cfg.comboTapMs[k] = tapMs[0];
             cfg.comboPad[k] = mask[0] == 0 ? 0 : padMask[0];
             d.dismiss();
             changed();

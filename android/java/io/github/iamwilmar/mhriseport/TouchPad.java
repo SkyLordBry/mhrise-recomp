@@ -167,8 +167,6 @@ final class TouchPad extends View {
     }
 
     private static final int MAX_FINGERS = 10;
-    private static final long COMBO_TAP_ON_MS = 90;   // how long each repeated tap stays down
-    private static final long COMBO_TAP_OFF_MS = 90;  // the gap before the next one
     private static final class Finger {
         int id = -1;
         Ctl ctl;          // null: no es de ningún control (va al HUD, si es el primero)
@@ -455,7 +453,7 @@ final class TouchPad extends View {
             f.mask = held;
             if (!comboTapOn[i] && cfg.comboTap(i) != 0) {
                 comboTapOn[i] = true;
-                comboTapNext[i] = SystemClock.uptimeMillis() + COMBO_TAP_ON_MS;
+                comboTapNext[i] = SystemClock.uptimeMillis() + tapDownMs(cfg.comboTapMs[i]);
                 scheduleComboTap();
             }
         } else if (cfg.hold[c.ordinal()]) {  // (tap to hold: each new touch flips it; the finger itself presses nothing)
@@ -477,6 +475,9 @@ final class TouchPad extends View {
         return false;
     }
 
+    // A tap is down for about a third of its cycle, between 60 and 120 ms
+    private static long tapDownMs(int period) { return Math.max(60L, Math.min(120L, period / 3L)); }
+
     private void scheduleComboTap() {
         long delay = Long.MAX_VALUE;
         final long now = SystemClock.uptimeMillis();
@@ -496,7 +497,8 @@ final class TouchPad extends View {
             }
             if (now >= comboTapNext[i]) {
                 comboTapOn[i] = !comboTapOn[i];
-                comboTapNext[i] = now + (comboTapOn[i] ? COMBO_TAP_ON_MS : COMBO_TAP_OFF_MS);
+                final long down = tapDownMs(cfg.comboTapMs[i]);
+                comboTapNext[i] = now + (comboTapOn[i] ? down : Math.max(1, cfg.comboTapMs[i] - down));
             }
         }
         update();
