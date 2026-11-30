@@ -51,9 +51,9 @@ public final class SetupActivity extends Activity {
 
     private static final String GAME_FILE = "game_folder.txt", DATA_FILE = "carpeta.txt";
 
-    private static final int WINE = 0xFF26120E, PANEL = 0xFF1A0C09, ROW = 0xFF2C1614, LIT = 0xFF4A2A18;
-    private static final int BRONZE = 0xFF3E2616, EDGE = SettingsMenu.EDGE, GOLD = SettingsMenu.GOLD;
-    private static final int CREAM = SettingsMenu.CREAM, DIM = 0xFFB8A888, GOOD = 0xFF9CD38A, ALERT = 0xFFFF9678;
+    private static final int WINE = 0xFF0F2438, PANEL = 0xFF0A1B2C, ROW = 0xFF16324D, LIT = 0xFF2E5F8A;
+    private static final int BRONZE = 0xFF255A85, EDGE = SettingsMenu.EDGE, GOLD = SettingsMenu.GOLD;
+    private static final int CREAM = SettingsMenu.CREAM, DIM = 0xFF9DBBD4, GOOD = 0xFF9CD38A, ALERT = 0xFFFF9678;
 
     private File browsing;      // the browser's folder; null: the list of storages
     private boolean forData;    // what the browser is choosing

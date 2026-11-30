@@ -165,11 +165,11 @@ final class CaptureButton extends View {
     protected void onDraw(Canvas c) {
         float w = getWidth(), cx = w / 2, cy = getHeight() / 2f, r = w / 2 - 2 * density;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0xB0201410);
+        paint.setColor(0xB00F2236);
         c.drawCircle(cx, cy, r, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(2 * density);
-        paint.setColor(0xFFE8D9B0);
+        paint.setColor(0xFFD6F0FF);
         c.drawCircle(cx, cy, r, paint);
 
         int dot;

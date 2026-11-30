@@ -139,9 +139,9 @@ final class TextPrompt {
     // ---- pieces (same as the settings menu) ------------------------------------------------------------------------
 
     private TextView button(String s, boolean main) {
-        TextView b = text(s, 16, main ? 0xFF281010 : SettingsMenu.CREAM, true);
+        TextView b = text(s, 16, main ? 0xFF0E2236 : SettingsMenu.CREAM, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(plate(main ? SettingsMenu.GOLD : 0xFF3E2616, 1, 4));
+        b.setBackground(plate(main ? SettingsMenu.GOLD : 0xFF255A85, 1, 4));
         b.setFocusable(true);  // (so the d-pad can reach the buttons on a controller)
         return b;
     }
