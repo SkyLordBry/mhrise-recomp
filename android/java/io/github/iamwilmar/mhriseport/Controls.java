@@ -188,6 +188,48 @@ final class Controls {
         opacity = 65;
     }
 
+    // A phone-first layout, in the spirit of the official mobile version: one big stick on the left, camera by swiping
+    // the game, and the actions as a large diamond under the right thumb. No right stick, L3, R3 or MOD: a short tap on
+    // a stick is L3 / R3, and the combos keep their places.
+    private static final Object[][] MOBILE = {
+        // control, x, y, size, shape (1 circle, 2 rounded square), colour (7: clear)
+        {Ctl.DPAD, 0.21f, 0.53f, 0.80f, 1, 7, true},
+        {Ctl.LSTICK, 0.15f, 0.80f, 1.15f, 1, 7, true},
+        {Ctl.RSTICK, 0.85f, 0.80f, 1.00f, 1, 7, false},
+        {Ctl.X, 0.84f, 0.57f, 1.20f, 1, 7, true},
+        {Ctl.A, 0.945f, 0.72f, 1.20f, 1, 7, true},
+        {Ctl.B, 0.84f, 0.87f, 1.20f, 1, 7, true},
+        {Ctl.Y, 0.735f, 0.72f, 1.20f, 1, 7, true},
+        {Ctl.L, 0.10f, 0.11f, 0.90f, 2, 7, true},
+        {Ctl.R, 0.90f, 0.11f, 0.90f, 2, 7, true},
+        {Ctl.ZL, 0.70f, 0.43f, 0.95f, 2, 7, true},
+        {Ctl.ZR, 0.93f, 0.43f, 0.95f, 2, 7, true},
+        {Ctl.MINUS, 0.42f, 0.06f, 0.75f, 1, 6, true},
+        {Ctl.PLUS, 0.58f, 0.06f, 0.75f, 1, 6, true},
+        {Ctl.MENU, 0.50f, 0.06f, 0.75f, 1, 6, true},
+        {Ctl.MOD, 0.34f, 0.06f, 0.75f, 1, 6, false},
+        {Ctl.L3, 0.05f, 0.80f, 0.65f, 1, 6, false},
+        {Ctl.R3, 0.95f, 0.88f, 0.65f, 1, 6, false},
+    };
+
+    void applyMobile() {
+        for (Object[] r : MOBILE) {
+            int k = ((Ctl) r[0]).ordinal();
+            place[k] = new float[] {(Float) r[1], (Float) r[2], (Float) r[3]};
+            shape[k] = (Integer) r[4];
+            color[k] = (Integer) r[5];
+            shown[k] = (Boolean) r[6];
+            icon[k] = 0;
+            alpha[k] = 100;
+            outline[k] = 100;
+            hold[k] = false;
+            fit[k] = false;
+        }
+        opacity = 75;
+        slide = true;
+        cameraSwipe = true;
+    }
+
     void resetLayout() {
         for (Ctl c : Ctl.values()) {
             place[c.ordinal()] = HOME[c.ordinal()].clone();
