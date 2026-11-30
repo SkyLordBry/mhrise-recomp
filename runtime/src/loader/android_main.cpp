@@ -340,6 +340,9 @@ std::atomic<uint32_t> g_forced_sticks{0};
 constexpr uint64_t kStickDirs = 0xFFull << 16;
 // Bit i: the i-th pad combo's buttons were held on the last publish(), so its tap only fires on the rising edge.
 uint64_t g_combo_triggered = 0;
+// Buttons that a hold + tap combo (or a key mapped to one) taps over and over while it is held. combo_tapper() presses
+// them with latch() every so often, so they come and go instead of staying down.
+std::atomic<uint64_t> g_repeat_taps{0};
 // Hat and trigger keys mapped to a hold + tap combo: their taps fire when they go down, not on every motion event.
 std::map<int32_t, bool> g_axis_keys_pressed;
 std::mutex g_axis_keys_mutex;
@@ -352,13 +355,13 @@ struct PadSettings {
     float deadzone = 0.12f, trigger = 0.35f;
     int right_axes = kAxesAuto;
     std::vector<std::pair<uint64_t, uint64_t>> combos;  // (los botones del mando que lo disparan, los que pulsa)
-    // Parallel to combos: in a hold + tap combo the first button stays down and the others are tapped once when it
-    // starts. 0: a normal combo, with all of its buttons held together.
+    // Parallel to combos: in a hold + tap combo the first button stays down and the others are tapped over and over
+    // while it is held. 0: a normal combo, with all of its buttons held together.
     std::vector<uint64_t> combo_holds;
     // Button mapping (the settings menu): a controller key that presses these buttons instead of its usual one.
     // Analog triggers are read as BUTTON_L2 / BUTTON_R2 here and a hat as the DPAD keys, so they can be mapped too.
     std::vector<std::pair<int32_t, uint64_t>> mapping;
-    // Parallel to mapping: buttons tapped once when that key goes down (a hold + tap combo's key).
+    // Parallel to mapping: buttons tapped over and over while that key is held (a hold + tap combo's key).
     std::vector<uint64_t> mapping_taps;
 };
 std::mutex g_pad_mutex;
@@ -405,7 +408,7 @@ std::mutex g_publish_mutex;
 void latch(uint64_t bits);
 void publish() {
     std::lock_guard lock(g_publish_mutex);
-    uint64_t pad = g_key_buttons | g_axis_buttons, out = 0, triggered = 0, tapped = 0;
+    uint64_t pad = g_key_buttons | g_axis_buttons, out = 0, triggered = 0, tapped = 0, repeats = 0;
     {
         std::lock_guard pad_lock(g_pad_mutex);
         // Un combo cambia los botones que lo disparan por los suyos; con dos combos sobre el mismo botón, el de más
@@ -415,9 +418,11 @@ void publish() {
             if (!chord || (pad & chord) != chord) continue;
             const uint64_t held = i < g_pad.combo_holds.size() ? g_pad.combo_holds[i] : 0;
             if (held) {
-                // Hold + tap: the first button stays down while the combo is triggered; the rest fire once at its start
+                // Hold + tap: the first button stays down while the combo is triggered; the rest keep tapping
+                const uint64_t tap = buttons & ~held;
                 out |= held;
-                if (!(g_combo_triggered & (1ull << i))) tapped |= buttons & ~held;
+                if (!(g_combo_triggered & (1ull << i))) tapped |= tap;  // (the first one right away)
+                repeats |= tap;
                 triggered |= 1ull << i;
             } else
                 out |= buttons;
@@ -425,7 +430,13 @@ void publish() {
         }
         pad |= out;
         g_combo_triggered = triggered;
+        // A key mapped to a hold + tap combo taps the others for as long as that key stays down (the held button is in
+        // g_key_buttons or g_axis_buttons)
+        const uint64_t pressed = g_key_buttons | g_axis_buttons;
+        for (size_t i = 0; i < g_pad.mapping.size() && i < g_pad.mapping_taps.size(); i++)
+            if (g_pad.mapping_taps[i] && (pressed & g_pad.mapping[i].second)) repeats |= g_pad.mapping_taps[i];
     }
+    g_repeat_taps = repeats;
     if (tapped) latch(tapped);
     const uint64_t touch = g_touch_buttons;
     g_input.buttons = pad | g_auto_buttons | touch;
@@ -441,6 +452,28 @@ void latch(uint64_t bits) {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     g_input.latched |= bits;
     g_input.latched_until_ns = int64_t{ts.tv_sec} * 1'000'000'000 + ts.tv_nsec + 60'000'000;  // ~4 frames
+}
+
+// Hold + tap combos: while one is held, its tap buttons go down and up over and over. latch() gives each press ~60 ms;
+// this presses again once it has been let go for a while, so the game sees separate taps.
+void* combo_tapper(void*) {
+    int64_t next_ns = 0;
+    for (;;) {
+        usleep(10'000);
+        const uint64_t bits = g_repeat_taps.load();
+        timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        const int64_t now_ns = int64_t{ts.tv_sec} * 1'000'000'000 + ts.tv_nsec;
+        if (!bits) {
+            next_ns = 0;
+            continue;
+        }
+        if (now_ns >= next_ns) {
+            latch(bits);
+            next_ns = now_ns + 150'000'000;  // ~60 ms down, then ~90 ms up
+        }
+    }
+    return nullptr;
 }
 
 // La zona muerta radial: dentro, quieto; fuera, de 0 a 1 otra vez, para no perder la finura cerca del centro
@@ -898,6 +931,7 @@ extern "C" JNIEXPORT void JNICALL Java_io_github_iamwilmar_mhriseport_GameActivi
     {
         std::lock_guard lock(g_publish_mutex);
         g_combo_triggered = 0;  // (the combos changed: a trigger still held must tap again)
+        g_repeat_taps = 0;      // (and must not keep tapping what the old mapping tapped)
     }
     g_key_buttons = 0;  // (a key held while its mapping changed would stay pressed)
     publish();
@@ -1143,6 +1177,11 @@ void android_main(android_app* app) {
     {
         pthread_t thread;
         pthread_create(&thread, nullptr, walk, nullptr);
+        pthread_detach(thread);
+    }
+    {
+        pthread_t thread;
+        pthread_create(&thread, nullptr, combo_tapper, nullptr);
         pthread_detach(thread);
     }
 

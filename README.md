@@ -124,7 +124,7 @@ may stutter while its shaders are translated and compiled; they are cached for t
   - *Combos:* up to eight. Each presses several buttons at once (A+X, say, or a stick direction: LS↑ holds the left
     stick all the way up), from its own button on the screen and, if you
     choose one, from a controller button or a pair of them (L3, −+R…). Its *Mode* can also be *Hold + tap*: pick the
-    button that stays pressed and the others fire as a short tap when the combo starts (hold ZL, tap A, for example).
+    button that stays pressed while the others keep tapping repeatedly (hold ZL, tap A over and over, for example).
     It works from the screen button, a controller trigger or a mapped key. One of a single button is called *Button n*
     and looks like that button; one of several, *Combo n*. Under *Controller → Added buttons and combos* each can also
     get any key of a controller or a keyboard.

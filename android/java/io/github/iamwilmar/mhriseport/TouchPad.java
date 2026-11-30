@@ -167,7 +167,8 @@ final class TouchPad extends View {
     }
 
     private static final int MAX_FINGERS = 10;
-    private static final long COMBO_TAP_MS = 90;  // how long the tap part of a hold + tap combo stays down
+    private static final long COMBO_TAP_ON_MS = 90;   // how long each repeated tap stays down
+    private static final long COMBO_TAP_OFF_MS = 90;  // the gap before the next one
     private static final class Finger {
         int id = -1;
         Ctl ctl;          // null: no es de ningún control (va al HUD, si es el primero)
@@ -191,8 +192,9 @@ final class TouchPad extends View {
     };
     private final Finger[] fingers = new Finger[MAX_FINGERS];
     private long pulse;  // L3 / R3 de un toque corto en un stick, unos instantes
-    private final long[] comboTapUntil = new long[Controls.COMBOS];  // hold + tap: when the tap part ends
-    private final Runnable comboTapStop = this::update;
+    private final boolean[] comboTapOn = new boolean[Controls.COMBOS];  // hold + tap: is the repeated tap down now
+    private final long[] comboTapNext = new long[Controls.COMBOS];      // when its next press/release change is due
+    private final Runnable comboTapTick = this::tickComboTaps;
     private final boolean[] latched = new boolean[Ctl.values().length];  // tap to hold: pressed until tapped again
     private float lx, ly, rx, ry;
     private int sticksOn;
@@ -448,13 +450,13 @@ final class TouchPad extends View {
         if (c == Ctl.MENU || c == Ctl.MOD) return;  // (al soltarlo)
         final long held = c.combo() ? cfg.comboHold[c.comboIndex()] : 0;
         if (held != 0) {
-            // Hold + tap: the finger keeps the first button down, and the others fire once when it lands
-            final long tap = cfg.comboTap(c.comboIndex());
+            // Hold + tap: the finger keeps the first button down while the others keep tapping
+            final int i = c.comboIndex();
             f.mask = held;
-            if (first && tap != 0) {
-                comboTapUntil[c.comboIndex()] = SystemClock.uptimeMillis() + COMBO_TAP_MS;
-                removeCallbacks(comboTapStop);
-                postDelayed(comboTapStop, COMBO_TAP_MS);
+            if (!comboTapOn[i] && cfg.comboTap(i) != 0) {
+                comboTapOn[i] = true;
+                comboTapNext[i] = SystemClock.uptimeMillis() + COMBO_TAP_ON_MS;
+                scheduleComboTap();
             }
         } else if (cfg.hold[c.ordinal()]) {  // (tap to hold: each new touch flips it; the finger itself presses nothing)
             f.mask = 0;
@@ -466,6 +468,39 @@ final class TouchPad extends View {
         } else
             f.mask = cfg.buttons(c);
         if (first || f.mask != 0) host.tick();
+    }
+
+    private boolean comboHeld(int i) {
+        if (editing) return false;
+        for (Finger f : fingers)
+            if (f.id >= 0 && f.ctl != null && f.ctl.combo() && f.ctl.comboIndex() == i && f.mask != 0) return true;
+        return false;
+    }
+
+    private void scheduleComboTap() {
+        long delay = Long.MAX_VALUE;
+        final long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < Controls.COMBOS; i++)
+            if (comboTapOn[i] || comboTapNext[i] != 0) delay = Math.min(delay, Math.max(1, comboTapNext[i] - now));
+        removeCallbacks(comboTapTick);
+        if (delay != Long.MAX_VALUE) postDelayed(comboTapTick, delay);
+    }
+
+    private void tickComboTaps() {
+        final long now = SystemClock.uptimeMillis();
+        for (int i = 0; i < Controls.COMBOS; i++) {
+            if (cfg.comboHold[i] == 0 || cfg.comboTap(i) == 0 || !comboHeld(i)) {
+                comboTapOn[i] = false;
+                comboTapNext[i] = 0;
+                continue;
+            }
+            if (now >= comboTapNext[i]) {
+                comboTapOn[i] = !comboTapOn[i];
+                comboTapNext[i] = now + (comboTapOn[i] ? COMBO_TAP_ON_MS : COMBO_TAP_OFF_MS);
+            }
+        }
+        update();
+        scheduleComboTap();
     }
 
     private void move(Finger f) {
@@ -514,6 +549,11 @@ final class TouchPad extends View {
         if (c == Ctl.RSTICK) rx = ry = 0;
         f.mask = 0;
         f.dirs = 0;
+        if (c != null && c.combo() && cfg.comboHold[c.comboIndex()] != 0 && !comboHeld(c.comboIndex())) {
+            final int i = c.comboIndex();
+            comboTapOn[i] = false;
+            comboTapNext[i] = 0;
+        }
     }
 
     // El stick sigue al dedo desde su centro; fuera del aro, al tope en esa dirección. La zona muerta del menú, radial.
@@ -577,9 +617,8 @@ final class TouchPad extends View {
 
     private void update(boolean moving) {
         long buttons = pulse;
-        final long now = SystemClock.uptimeMillis();
         for (int i = 0; i < Controls.COMBOS; i++)
-            if (comboTapUntil[i] > now) buttons |= cfg.comboTap(i);
+            if (comboTapOn[i] && comboHeld(i)) buttons |= cfg.comboTap(i);
         if (!editing)
             for (Ctl c : Ctl.values())
                 if (latched[c.ordinal()] && cfg.hold[c.ordinal()] && active(c)

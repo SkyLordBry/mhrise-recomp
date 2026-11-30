@@ -116,7 +116,7 @@ final class Controls {
     boolean grid = false;  // the layout editor's grid: shown, and what's dragged snaps to it
     // Los combos
     final long[] combo = new long[COMBOS];     // los botones que pulsa (0: ninguno, y no sale en pantalla)
-    // Hold + tap combos: the button that stays pressed while the combo is fired; the others fire as a short tap.
+    // Hold + tap combos: the button that stays pressed while the combo is fired; the others tap repeatedly.
     // 0: a normal combo, with all of its buttons pressed together.
     final long[] comboHold = new long[COMBOS];
     // Button mapping: the controller key (an Android keycode) that presses each of BUTTONS instead of its own
@@ -207,7 +207,7 @@ final class Controls {
         return (single ? "Button " : "Combo ") + n;
     }
 
-    // In a hold + tap combo, these fire as a short tap when the combo starts
+    // In a hold + tap combo, these keep tapping while the combo is held
     long comboTap(int i) { return combo[i] & ~comboHold[i]; }
 
     // A control's name in the menus (combos by comboName)
@@ -514,7 +514,7 @@ final class Controls {
         return java.util.Arrays.copyOf(out, n);
     }
 
-    // One entry per pair from padMapping(): buttons tapped once when that key goes down (hold + tap combos)
+    // One entry per pair from padMapping(): buttons tapped repeatedly while that key is held (hold + tap combos)
     long[] padMappingTaps() {
         long[] out = new long[BUTTONS.length + COMBOS];
         int n = 0;

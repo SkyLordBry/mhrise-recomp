@@ -1097,7 +1097,7 @@ final class SettingsMenu {
         note(tr("A combo presses several buttons at once, or keeps one held while the others tap once (Mode): with its button "
                 + "on the screen, or with one (or two) of the controller's. The layout editor's Add and Copy as a new button "
                 + "make combos too, so every added button can be fired from a controller.",
-                "组合键可同时按下多个按键，或保持一个按键长按、其他按键点按一次（模式）；可用触屏或手柄上的一至两个按键触发。布局编辑器中添加或复制的按键也可在此绑定。"));
+                "组合键可同时按下多个按键，或保持一个按键长按、其他按键反复点按（模式）；可用触屏或手柄上的一至两个按键触发。布局编辑器中添加或复制的按键也可在此绑定。"));
         for (int i = 0; i < Controls.COMBOS; i++) {
             final int k = i;
             String tap = Controls.names(cfg.combo[k] & ~cfg.comboHold[k]);
@@ -1143,8 +1143,8 @@ final class SettingsMenu {
 
         header(tr("Added buttons and combos", "自定义按键和组合键"));
         note(tr("Any key of a controller or a keyboard can fire one of your added buttons or combos (Combos, and the layout "
-                + "editor's Add): while it's held the game gets its buttons; a hold + tap combo taps the others once on the "
-                + "way down. Tap one, then press the key.", "可以用手柄或键盘的任意键触发已添加的按键或组合键；长按 + 点按组合键会在按下时点按其他按键。点选一项后按下要绑定的键。"));
+                + "editor's Add): while it's held the game gets its buttons; a hold + tap combo keeps tapping the others "
+                + "while it's held. Tap one, then press the key.", "可以用手柄或键盘的任意键触发已添加的按键或组合键；长按 + 点按组合键会在按住期间反复点按其他按键。点选一项后按下要绑定的键。"));
         boolean any = false;
         for (int i = 0; i < Controls.COMBOS; i++) {
             if (cfg.combo[i] == 0) continue;
@@ -1591,7 +1591,7 @@ final class SettingsMenu {
         box.addView(rule(GREEN, 1));
         box.addView(text(tr("The buttons it presses:", "组合包含的按键"), 14, DIM, false));
 
-        // Hold + tap: one of the buttons stays down, the rest fire once when the combo starts
+        // Hold + tap: one of the buttons stays down, the rest keep tapping while the combo is held
         final long[] mask = {cfg.combo[k]};
         final long[] padMask = {cfg.comboPad[k]};
         final boolean[] holdTap = {cfg.comboHold[k] != 0};
@@ -1599,8 +1599,8 @@ final class SettingsMenu {
 
         final TextView heldValue = text("", 16, GOLD, false);
         final LinearLayout heldRow = rowView(tr("Held button", "长按按键"), heldValue,
-                tr("While the combo is held, this button stays down; the others fire as a short tap.",
-                        "按住组合键时，此按键保持按下；其他按键只点按一次。"));
+                tr("While the combo is held, this button stays down; the others keep tapping.",
+                        "按住组合键时，此按键保持按下；其他按键反复点按。"));
         final Runnable showHeld = () -> {
             String name = tr("None", "无");
             for (int i = 0; i < Controls.BUTTONS.length; i++)
@@ -1636,8 +1636,8 @@ final class SettingsMenu {
         final String[] modes = {tr("All at once", "同时按下"), tr("Hold + tap", "长按 + 点按")};
         final TextView modeValue = text("", 16, GOLD, false);
         LinearLayout modeRow = rowView(tr("Mode", "模式"), modeValue,
-                tr("All at once presses every button together. Hold + tap keeps one down and taps the others once.",
-                        "同时按下：一起按下所有按键。长按 + 点按：一个按键保持按下，其他按键点按一次。"));
+                tr("All at once presses every button together. Hold + tap keeps one down and keeps tapping the others.",
+                        "同时按下：一起按下所有按键。长按 + 点按：一个按键保持按下，其他按键反复点按。"));
         final Runnable showMode = () -> modeValue.setText(modes[holdTap[0] ? 1 : 0] + "  ▾");
         showMode.run();
         modeRow.setOnClickListener(v -> dropDown(tr("Mode", "模式"), modes, holdTap[0] ? 1 : 0, i -> {
