@@ -1,0 +1,31 @@
+name: apply-line-blue
+
+# One-off: the crimson / green divider lines under the menu titles become light blue.
+# Creates branch "line-blue" off main. Build it from Actions > build > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recolour the divider lines
+        run: |
+          f=android/java/io/github/iamwilmar/mhriseport/SettingsMenu.java
+          grep -q 'RED = 0xFFB0221E, GREEN = 0xFF508E36;' "$f"
+          sed -i 's/RED = 0xFFB0221E, GREEN = 0xFF508E36;/RED = 0xFF9ED8F7, GREEN = 0xFF3C8DCB;/' "$f"
+          git diff --stat
+
+      - name: Commit to branch line-blue
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B line-blue
+          git add android
+          git commit -m "Divider lines: crimson/green to light blue"
+          git push -f origin line-blue
