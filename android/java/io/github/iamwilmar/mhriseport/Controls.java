@@ -139,6 +139,47 @@ final class Controls {
     // Everything shows except the right stick: camera swipe turns the camera instead (Show / hide brings it back)
     static boolean shownByDefault(Ctl c) { return c != Ctl.RSTICK; }
 
+    // PPSSPP-style touch layout: the D-pad and the left stick low on the left, the four face buttons in a diamond on the
+    // right (X top, A right, B bottom, Y left, as the PSP's triangle / circle / cross / square), L and R as wide pills in
+    // the top corners with ZL / ZR under them, and the minus / plus buttons in a row at the bottom centre. Round
+    // translucent buttons with only an edge, like PPSSPP's default skin. Added combo buttons keep their places.
+    private static final Object[][] PPSSPP = {
+        // control, x, y, size, shape (1 circle, 2 rounded square), colour (7: clear)
+        {Ctl.DPAD, 0.15f, 0.56f, 1.00f, 0, 7},
+        {Ctl.LSTICK, 0.30f, 0.82f, 0.90f, 0, 7},
+        {Ctl.RSTICK, 0.70f, 0.82f, 0.90f, 0, 7},
+        {Ctl.X, 0.88f, 0.40f, 0.85f, 1, 7},
+        {Ctl.A, 0.95f, 0.58f, 0.85f, 1, 7},
+        {Ctl.B, 0.88f, 0.76f, 0.85f, 1, 7},
+        {Ctl.Y, 0.81f, 0.58f, 0.85f, 1, 7},
+        {Ctl.L, 0.10f, 0.09f, 1.00f, 2, 7},
+        {Ctl.R, 0.90f, 0.09f, 1.00f, 2, 7},
+        {Ctl.ZL, 0.10f, 0.24f, 0.90f, 2, 7},
+        {Ctl.ZR, 0.90f, 0.24f, 0.90f, 2, 7},
+        {Ctl.MINUS, 0.43f, 0.92f, 0.75f, 2, 7},
+        {Ctl.PLUS, 0.57f, 0.92f, 0.75f, 2, 7},
+        {Ctl.L3, 0.05f, 0.80f, 0.65f, 1, 7},
+        {Ctl.R3, 0.95f, 0.88f, 0.65f, 1, 7},
+        {Ctl.MENU, 0.50f, 0.07f, 0.80f, 1, 7},
+        {Ctl.MOD, 0.38f, 0.07f, 0.80f, 1, 7},
+    };
+
+    void applyPpsspp() {
+        for (Object[] r : PPSSPP) {
+            int k = ((Ctl) r[0]).ordinal();
+            place[k] = new float[] {(Float) r[1], (Float) r[2], (Float) r[3]};
+            shape[k] = (Integer) r[4];
+            color[k] = (Integer) r[5];
+            icon[k] = 0;
+            alpha[k] = 100;
+            outline[k] = 100;
+            hold[k] = false;
+            fit[k] = false;
+            shown[k] = shownByDefault((Ctl) r[0]);
+        }
+        opacity = 65;
+    }
+
     void resetLayout() {
         for (Ctl c : Ctl.values()) {
             place[c.ordinal()] = HOME[c.ordinal()].clone();

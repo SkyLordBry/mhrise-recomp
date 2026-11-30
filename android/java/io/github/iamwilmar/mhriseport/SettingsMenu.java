@@ -1069,6 +1069,15 @@ final class SettingsMenu {
                     dialog.dismiss();
                     activity.importLayout();
                 });
+        action(tr("PPSSPP layout", "PPSSPP 布局"),
+                tr("Round translucent buttons laid out like PPSSPP: D-pad and stick on the left, face buttons in a diamond on the right, "
+                + "L / R in the top corners and − / + at the bottom. Replaces the positions and look of the main controls; "
+                + "you can still adjust each one in Edit layout.", "采用 PPSSPP 风格：左侧方向键与摇杆，右侧菱形排列的功能键，顶部 L / R，底部 − / +。会替换主要控件的位置和外观，之后仍可在编辑布局中调整。"),
+                () -> {
+                    cfg.applyPpsspp();
+                    changed();
+                    build();
+                });
         action(tr("Reset layout", "重置布局"),
                 tr("The traditional layout, every control in its place and at its size.", "将所有控件恢复到默认位置与大小。"),
                 () -> {
