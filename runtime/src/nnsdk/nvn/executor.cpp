@@ -7382,6 +7382,17 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
             p = finished->pipeline;
             created = finished->status;
         } else if (worker) {
+            if (vk()->pipeline_creation_cache_control) {
+                const VkResult hit = driver_cache_.compile([&](VkPipelineCache cache) {
+                    return make_graphics_pipeline(key, modules, inputs, l.pipeline, rp, cache, p,
+                                                  vkCreateGraphicsPipelines,
+                                                  VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT_EXT);
+                });
+                if (hit == VK_SUCCESS) {
+                    created = VK_SUCCESS;
+                    goto pipeline_ready;
+                }
+            }
             hud::shader_queued();
             g_drop_stats.pipelines_async.fetch_add(1, std::memory_order_relaxed);
             g_drop_stats.draws_skipped.fetch_add(1, std::memory_order_relaxed);
@@ -7397,6 +7408,7 @@ VkPipeline Executor::pipeline(const cmd::Draw& d, VkRenderPass rp, Layout& l, ui
             created = result.status;
         }
     }
+pipeline_ready:
     const uint64_t created_us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - created_at).count();
     prof_pipeline_us_ += created_us;

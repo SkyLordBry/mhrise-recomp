@@ -3,6 +3,7 @@
 // Primer paso: se presenta el último ClearColor que el juego hizo sobre la textura.
 
 #include <android/native_window.h>
+#include <dlfcn.h>
 #include <pthread.h>
 
 #include <algorithm>
@@ -602,6 +603,21 @@ int64_t nvn::frame_period_ns() { return g_frame_period_ns.load(std::memory_order
 namespace {
 // The picture on screen: frame generation's pictures, then the real one (blit to a swapchain image and present). On
 // NvnSubmit after the pacing, or with asynchronous presentation on the Presenter thread (see nvn::present).
+void update_window_frame_rate(ANativeWindow* win, float fps) {
+    if (!win || fps <= 0.0f) return;
+    static ANativeWindow* last_win = nullptr;
+    static float last_fps = 0.0f;
+    if (win == last_win && std::abs(fps - last_fps) < 0.25f) return;
+    using SetFrameRateFn = int32_t (*)(ANativeWindow*, float, int8_t);
+    static const SetFrameRateFn fn = [] {
+        void* lib = dlopen("libnativewindow.so", RTLD_NOW | RTLD_LOCAL);
+        return lib ? reinterpret_cast<SetFrameRateFn>(dlsym(lib, "ANativeWindow_setFrameRate")) : nullptr;
+    }();
+    last_win = win;
+    last_fps = fps;
+    if (fn) fn(win, fps, 1 /* ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE */);
+}
+
 void show(nvn::Window& w, nvn::ResourceRef<nvn::Texture> source) {
     using namespace nvn;
     VkContext* c = vk();
@@ -615,6 +631,9 @@ void show(nvn::Window& w, nvn::ResourceRef<nvn::Texture> source) {
     const int64_t generated_ns = lsfg::present_generated(w, source, &generated_id);
     if (w.rebuild) return;
     if (generated_ns) g_lsfg_pacer.queued_generated(generated_id, generated_ns);
+    if (const int64_t period = frame_period_ns(); period > 0)
+        update_window_frame_rate(static_cast<ANativeWindow*>(w.native_window),
+                                 (generated_ns > 0 ? 2.0f : 1.0f) * (1e9f / static_cast<float>(period)));
     PresentSlot& slot = g_presenter.slots[g_presenter.next];
     g_presenter.next = (g_presenter.next + 1) % kPresentSlots;
 

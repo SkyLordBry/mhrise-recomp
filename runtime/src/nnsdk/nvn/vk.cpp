@@ -356,6 +356,21 @@ bool create(VkContext& c, bool system_driver) {
             }
     NVN_LOG("vertex input dynamic state: %s\n", c.vertex_input_dynamic_state ? "on" : "off");
     // gl_DrawID, gl_BaseVertex y gl_BaseInstance en los shaders traducidos (el DrawID de los multi-draw).
+    VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT pccc{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_CREATION_CACHE_CONTROL_FEATURES_EXT};
+    for (const VkExtensionProperties& e : exts)
+        if (strcmp(e.extensionName, VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME) == 0) {
+            VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+            f2.pNext = &pccc;
+            vkGetPhysicalDeviceFeatures2(c.gpu, &f2);
+            if (pccc.pipelineCreationCacheControl) {
+                pccc.pNext = const_cast<void*>(dci.pNext);
+                dci.pNext = &pccc;
+                device_ext.push_back(VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME);
+                c.pipeline_creation_cache_control = true;
+            }
+            break;
+        }
     VkPhysicalDeviceShaderDrawParametersFeatures draw_parameters{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETERS_FEATURES};
     {
         VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};

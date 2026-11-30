@@ -106,17 +106,19 @@ void DriverPipelineCache::load() {
 // note_pipeline_during_save) y "SD".
 void DriverPipelineCache::save(uint64_t frame) {
     if (const uint64_t warm = warm_new_.exchange(0)) {  // mezcladas desde la caché del precalentado
-        pipelines_created_ += warm;
-        last_pipeline_frame_ = frame;
+        pipelines_created_.fetch_add(warm, std::memory_order_relaxed);
+        last_pipeline_frame_.store(frame, std::memory_order_relaxed);
     }
-    if (!pipeline_cache_ || pipelines_created_ == pipelines_saved_) return;
+    const uint64_t created = pipelines_created_.load(std::memory_order_relaxed);
+    const uint64_t saved = pipelines_saved_.load(std::memory_order_relaxed);
+    if (!pipeline_cache_ || created == saved) return;
     const bool quick = NVN_FLAG("fast_pipeline_save");
-    if (frame < last_pipeline_frame_ + (quick ? 60 : 120)) return;
+    if (frame < last_pipeline_frame_.load(std::memory_order_relaxed) + (quick ? 60 : 120)) return;
     const auto now = std::chrono::steady_clock::now();
-    const uint64_t fresh = pipelines_created_ - pipelines_saved_;
+    const uint64_t fresh = created - saved;
     if (!quick && now - pipelines_saved_at_ < std::chrono::seconds(fresh >= 300 ? 30 : 180)) return;
     if (cache_saving_.exchange(true)) return;
-    const uint64_t snapshot = pipelines_created_;
+    const uint64_t snapshot = created;
     pipelines_saved_at_ = now;
     const VkDevice device = vk()->device;
     const VkPipelineCache cache = pipeline_cache_;

@@ -234,7 +234,7 @@ void Cache::load() {
         std::lock_guard lock(mutex_);
         for (auto& [key, bytes] : found) {
             on_disk_.insert(key);
-            entries_.try_emplace(key, std::move(bytes));  // lo traducido mientras tanto se queda
+            entries_.try_emplace(key, std::make_shared<const std::vector<uint8_t>>(std::move(bytes)));  // lo traducido mientras tanto se queda
         }
         fd_ = valid ? fd : -1;
         file_bytes_ = valid;
@@ -254,43 +254,53 @@ void Cache::load() {
 }
 
 void Cache::write_loop() {
-    std::vector<uint8_t> record;
+    std::vector<uint8_t> batch;
+    std::vector<Key> batch_keys;
     bool full_logged = false;
     std::unique_lock lock(mutex_);
     for (;; cv_.notify_all()) {  // wait_idle mira la cola
         cv_.wait(lock, [this] { return stop_ || !queue_.empty(); });
         if (queue_.empty()) return;  // stop_
-        auto [key, bytes] = std::move(queue_.front());
-        queue_.pop_front();
-        if (fd_ < 0 || on_disk_.count(key)) continue;
-        const uint64_t size = kRecordHeader + bytes.size();
-        if (file_bytes_ + size > kMaxFile) {
-            if (!full_logged) NVN_LOG("caché de SPIR-V: %s llegó a %llu MB, no se añade más\n", path_.c_str(),
-                                      static_cast<unsigned long long>(kMaxFile >> 20));
-            full_logged = true;
-            continue;
+        batch.clear();
+        batch_keys.clear();
+        uint64_t planned_bytes = file_bytes_;
+        while (!queue_.empty()) {
+            auto [key, bytes] = std::move(queue_.front());
+            queue_.pop_front();
+            if (fd_ < 0 || on_disk_.count(key)) continue;
+            const uint64_t size = kRecordHeader + bytes->size();
+            if (planned_bytes + size > kMaxFile) {
+                if (!full_logged) NVN_LOG("caché de SPIR-V: %s llegó a %llu MB, no se añade más\n", path_.c_str(),
+                                          static_cast<unsigned long long>(kMaxFile >> 20));
+                full_logged = true;
+                continue;
+            }
+            const size_t pos = batch.size();
+            batch.resize(pos + static_cast<size_t>(size));
+            const uint32_t magic = kRecordMagic, length = static_cast<uint32_t>(bytes->size());
+            const uint64_t sum = fnv(bytes->data(), bytes->size());
+            memcpy(batch.data() + pos, &magic, 4);
+            memcpy(batch.data() + pos + 4, &length, 4);
+            memcpy(batch.data() + pos + 8, &key.a, 8);
+            memcpy(batch.data() + pos + 16, &key.b, 8);
+            memcpy(batch.data() + pos + 24, &sum, 8);
+            memcpy(batch.data() + pos + kRecordHeader, bytes->data(), bytes->size());
+            planned_bytes += size;
+            batch_keys.push_back(key);
         }
+        if (batch.empty()) continue;
         writing_ = true;
         const uint64_t offset = file_bytes_;
         const int fd = fd_;
         lock.unlock();
-        record.resize(static_cast<size_t>(size));
-        const uint32_t magic = kRecordMagic, length = static_cast<uint32_t>(bytes.size());
-        const uint64_t sum = fnv(bytes.data(), bytes.size());
-        memcpy(record.data(), &magic, 4);
-        memcpy(record.data() + 4, &length, 4);
-        memcpy(record.data() + 8, &key.a, 8);
-        memcpy(record.data() + 16, &key.b, 8);
-        memcpy(record.data() + 24, &sum, 8);
-        memcpy(record.data() + kRecordHeader, bytes.data(), bytes.size());
-        const bool ok = write_all(fd, record.data(), record.size(), static_cast<off_t>(offset));
+        const bool ok = write_all(fd, batch.data(), batch.size(), static_cast<off_t>(offset));
         lock.lock();
         writing_ = false;
         if (ok) {
-            file_bytes_ = offset + size;
+            file_bytes_ = offset + batch.size();
             stats_.file_bytes = file_bytes_;
-            stats_.written++;
-            on_disk_.insert(key);
+            stats_.written += batch_keys.size();
+            on_disk_.insert(batch_keys.begin(), batch_keys.end());
         } else {
             // A medias: lo que haya quedado se descarta al leer (suma que no cuadra); no se escribe detrás.
             NVN_LOG("caché de SPIR-V: no se pudo escribir en %s (%s); sigue solo en memoria\n", path_.c_str(),
@@ -301,19 +311,24 @@ void Cache::write_loop() {
 }
 
 bool Cache::find(const Key& key, nvnshader::Translated& out) {
-    std::unique_lock lock(mutex_);
-    if (opened_ && !loaded_ && !gave_up_ &&
-        !cv_.wait_for(lock, std::chrono::milliseconds(500), [this] { return loaded_; }))
-        gave_up_ = true;
-    const auto it = entries_.find(key);
-    if (it == entries_.end() || !deserialize(it->second.data(), it->second.size(), out)) return false;
-    stats_.hits++;
+    std::shared_ptr<const std::vector<uint8_t>> entry;
+    {
+        std::unique_lock lock(mutex_);
+        if (opened_ && !loaded_ && !gave_up_ &&
+            !cv_.wait_for(lock, std::chrono::milliseconds(500), [this] { return loaded_; }))
+            gave_up_ = true;
+        const auto it = entries_.find(key);
+        if (it == entries_.end()) return false;
+        entry = it->second;
+    }
+    if (!deserialize(entry->data(), entry->size(), out)) return false;
+    hits_.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
 
 void Cache::insert(const Key& key, const nvnshader::Translated& t) {
-    std::vector<uint8_t> bytes;
-    serialize(t, bytes);
+    auto bytes = std::make_shared<std::vector<uint8_t>>();
+    serialize(t, *bytes);
     {
         std::lock_guard lock(mutex_);
         if (entries_.count(key)) return;
@@ -331,7 +346,9 @@ bool Cache::wait_loaded(std::chrono::milliseconds timeout) {
 
 Cache::Stats Cache::stats() {
     std::lock_guard lock(mutex_);
-    return stats_;
+    Stats s = stats_;
+    s.hits = hits_.load(std::memory_order_relaxed);
+    return s;
 }
 
 void Cache::wait_idle() {

@@ -15,11 +15,13 @@
 // Formato (little endian): cabecera de 32 bytes "NVSPIRV1", u32 formato, u32 0, u64 huella del traductor, u64 0;
 // después registros: u32 'SPVR', u32 bytes, u64 clave.a, u64 clave.b, u64 FNV-1a de los bytes, y los bytes (serialize).
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -94,14 +96,15 @@ private:
 
     std::mutex mutex_;
     std::condition_variable cv_;
-    std::unordered_map<Key, std::vector<uint8_t>, KeyHash> entries_;  // traducciones serializadas
+    std::unordered_map<Key, std::shared_ptr<const std::vector<uint8_t>>, KeyHash> entries_;  // traducciones serializadas
     std::unordered_set<Key, KeyHash> on_disk_;
-    std::deque<std::pair<Key, std::vector<uint8_t>>> queue_;
+    std::deque<std::pair<Key, std::shared_ptr<const std::vector<uint8_t>>>> queue_;
     bool opened_ = false, loaded_ = false, gave_up_ = false, stop_ = false, writing_ = false;
     int fd_ = -1;
     uint64_t file_bytes_ = 0, build_ = 0;
     std::string path_;
     std::thread thread_;
+    std::atomic<size_t> hits_{0};
     Stats stats_;
 };
 

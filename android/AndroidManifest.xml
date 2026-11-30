@@ -17,6 +17,7 @@
     <application
         android:label="MH Rise port"
         android:icon="@mipmap/ic_launcher"
+        android:appCategory="game"
         android:extractNativeLibs="true">
         <activity
             android:name=".SetupActivity"
