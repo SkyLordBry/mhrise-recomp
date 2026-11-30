@@ -1,0 +1,36 @@
+name: apply-icon
+
+# One-off: turns icon-source.png (in the repo root) into the app's launcher icons (all five sizes) and commits them.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  icon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the launcher icons
+        run: |
+          test -f icon-source.png || { echo "icon-source.png is not in the repo root: upload it first"; exit 1; }
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open("icon-source.png").convert("RGB")
+          for d, n in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+              path = f"android/res/mipmap-{d}/ic_launcher.png"
+              src.resize((n, n), Image.LANCZOS).save(path)
+              print("wrote", path, n)
+          PY
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/res
+          git diff --cached --quiet && { echo "nothing changed"; exit 0; }
+          git commit -m "New launcher icon"
+          git push
