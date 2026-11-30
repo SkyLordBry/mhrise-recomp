@@ -130,13 +130,34 @@ void DriverPipelineCache::save(uint64_t frame) {
         const auto start = std::chrono::steady_clock::now();
         std::vector<uint8_t> data;
         {
-            std::shared_lock cache_lock(pipeline_cache_lock_);  // no mientras el precalentado mezcla la suya
+            // Create a throw-away cache and merge pipeline_cache_ into it. vkMergePipelineCaches is a fast
+            // pointer-level copy inside the driver; reading the throw-away cache via vkGetPipelineCacheData
+            // never contends with vkCreateGraphicsPipelines on the live cache, eliminating the ~60-second
+            // stutter on Adreno 740 (Snapdragon 8 Gen 2 / iQOO Neo 9) where the driver serialises
+            // vkGetPipelineCacheData with concurrent pipeline creation on the same VkPipelineCache.
+            VkPipelineCache snapshot_cache = VK_NULL_HANDLE;
+            {
+                std::shared_lock cache_lock(pipeline_cache_lock_);  // no mientras el precalentado mezcla la suya
+                VkPipelineCacheCreateInfo ci{VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+                if (vkCreatePipelineCache(device, &ci, nullptr, &snapshot_cache) != VK_SUCCESS)
+                    snapshot_cache = VK_NULL_HANDLE;
+                if (snapshot_cache)
+                    if (vkMergePipelineCaches(device, snapshot_cache, 1, &cache) != VK_SUCCESS) {
+                        vkDestroyPipelineCache(device, snapshot_cache, nullptr);
+                        snapshot_cache = VK_NULL_HANDLE;
+                    }
+            }
+            // Read the snapshot cache with no lock held: the game's live cache can keep building pipelines.
             cache_reading_ = true;
-            size_t size = 0;
-            if (vkGetPipelineCacheData(device, cache, &size, nullptr) == VK_SUCCESS && size) {
-                data.resize(size);
-                if (vkGetPipelineCacheData(device, cache, &size, data.data()) != VK_SUCCESS) data.clear();
-                data.resize(std::min(size, data.size()));
+            if (snapshot_cache) {
+                size_t size = 0;
+                if (vkGetPipelineCacheData(device, snapshot_cache, &size, nullptr) == VK_SUCCESS && size) {
+                    data.resize(size);
+                    if (vkGetPipelineCacheData(device, snapshot_cache, &size, data.data()) != VK_SUCCESS)
+                        data.clear();
+                    data.resize(std::min(size, data.size()));
+                }
+                vkDestroyPipelineCache(device, snapshot_cache, nullptr);
             }
             cache_reading_ = false;
         }
