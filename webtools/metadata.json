@@ -1,0 +1,6 @@
+{
+  "name": "mhrise-recomp Workbench",
+  "description": "Interactive static recompilation workbench, NSO binary & ARM64 patch-site analyzer, DumpScanner validator, NVN-to-Vulkan shader inspector, and NNSDK HLE explorer for Monster Hunter Rise on Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
