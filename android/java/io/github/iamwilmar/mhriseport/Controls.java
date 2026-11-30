@@ -225,6 +225,7 @@ final class Controls {
             hold[k] = false;
             fit[k] = false;
         }
+        label[Ctl.B.ordinal()] = "Recovery";
         opacity = 75;
         slide = true;
         cameraSwipe = true;
