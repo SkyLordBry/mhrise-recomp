@@ -1,0 +1,83 @@
+name: apply-blue-theme
+
+# One-off: recolours the app (touch controls, settings menu, setup and driver screens) from wine/gold to light blue,
+# on a new branch "blue-theme" off main. Build that branch from Actions > build > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recolour
+        run: |
+          cat > /tmp/patch_blue.py <<'PY'
+          import sys, pathlib, re
+          root = pathlib.Path(sys.argv[1]) / "android/java/io/github/iamwilmar/mhriseport"
+          # old wine / gold / cream palette -> light-blue palette (same ARGB alpha, new RGB)
+          MAP = {
+              "FF3E2616": "FF255A85",  # selected row / button fill
+              "FF281010": "FF0E2236",  # dark text on light buttons
+              "FF1A0C09": "FF0A1B2C",  # darkest panel
+              "FFF0E4C8": "FFF2F9FF",  # main text
+              "FFE2B65C": "FFBFE6FF",  # highlight (was gold)
+              "FFC49646": "FF9ED8F7",  # edges (was bronze)
+              "FF2C1614": "FF16324D",  # rows
+              "50C49646": "509ED8F7",
+              "24C49646": "249ED8F7",
+              "FFF0D080": "FFD6F0FF",
+              "FFD4A43C": "FFBFE6FF",
+              "FF8E5A22": "FF5AA9E6",
+              "FFB09C84": "FF8FB0C9",  # dim text
+              "FFB8A888": "FF9DBBD4",
+              "FF6A2A22": "FF2A6FA6",  # pressed plate
+              "FF4A2A18": "FF2E5F8A",
+              "FF4A1816": "FF3C8DCB",  # touch button plates (was wine)
+              "FF26120E": "FF0F2438",  # setup background
+              "FF201010": "FF0F2236",
+              "F0E2B65C": "F0BFE6FF",
+              "F0281010": "F00E2236",
+              "F0201010": "F00F2236",  # settings panel
+              "B0201410": "B00F2236",
+              "FFE8D9B0": "FFD6F0FF",  # capture button
+          }
+          files = ["Glyphs.java", "SettingsMenu.java", "SetupActivity.java", "DriverActivity.java",
+                   "CaptureButton.java", "TextPrompt.java", "TouchPad.java"]
+          total = 0
+          for name in files:
+              p = root / name
+              t = p.read_text(encoding="utf-8")
+              for old, new in MAP.items():
+                  pat = re.compile(r"0x" + old + r"\b", re.I)
+                  t, n = pat.subn("0x" + new, t)
+                  total += n
+              p.write_text(t, encoding="utf-8")
+          left = []
+          for name in files:
+              t = (root / name).read_text(encoding="utf-8")
+              for old in MAP:
+                  if re.search(r"0x" + old + r"\b", t, re.I):
+                      left.append((name, old))
+          if left:
+              sys.exit(f"left over: {left}")
+          if total < 40:
+              sys.exit(f"only {total} colours replaced: the code differs from what was expected")
+          print(f"recoloured {total} places")
+
+          PY
+          python3 /tmp/patch_blue.py .
+          git diff --stat
+
+      - name: Commit to branch blue-theme
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B blue-theme
+          git add android
+          git commit -m "Light blue colour theme"
+          git push -f origin blue-theme
