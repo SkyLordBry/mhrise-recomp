@@ -39,7 +39,7 @@ import java.util.function.IntSupplier;
 // second. The ones only read at start-up say so in their help.
 final class SettingsMenu {
     static final int PANEL = 0xF00F2236, ROW = 0xFF16324D, EDGE = 0xFF9ED8F7, GOLD = 0xFFBFE6FF, CREAM = 0xFFF2F9FF,
-            DIM = 0xFF8FB0C9, RED = 0xFFB0221E, GREEN = 0xFF508E36;
+            DIM = 0xFF8FB0C9, RED = 0xFF9ED8F7, GREEN = 0xFF3C8DCB;
 
     private static int section = 0;  // last one opened (for the life of the process)
 
