@@ -788,12 +788,12 @@ final class TouchPad extends View {
             float g = gridStep();
             int n = 0;
             for (float gx = 0; gx <= getWidth(); gx += g, n++) {
-                barPaint.setColor(n % 5 == 0 ? 0x50C49646 : 0x24C49646);
+                barPaint.setColor(n % 5 == 0 ? 0x509ED8F7 : 0x249ED8F7);
                 c.drawRect(gx, 0, gx + 1, getHeight(), barPaint);
             }
             n = 0;
             for (float gy = 0; gy <= getHeight(); gy += g, n++) {
-                barPaint.setColor(n % 5 == 0 ? 0x50C49646 : 0x24C49646);
+                barPaint.setColor(n % 5 == 0 ? 0x509ED8F7 : 0x249ED8F7);
                 c.drawRect(0, gy, getWidth(), gy + 1, barPaint);
             }
         }
@@ -931,7 +931,7 @@ final class TouchPad extends View {
         for (int i = 0; i < BAR_ITEMS; i++) {
             RectF b = barItem(i);
             barPaint.setStyle(Paint.Style.FILL);
-            barPaint.setColor(i == BAR_DONE ? 0xF0E2B65C : 0xF0281010);
+            barPaint.setColor(i == BAR_DONE ? 0xF0BFE6FF : 0xF00E2236);
             c.drawRect(b, barPaint);
             barPaint.setStyle(Paint.Style.STROKE);
             barPaint.setStrokeWidth(getHeight() * 0.003f);

@@ -10,7 +10,7 @@ import android.graphics.Typeface;
 // con borde de bronce y letras doradas; un control pulsado se llena de oro con las letras en vino. alpha (0..255) es la
 // opacidad de todo el control.
 final class Glyphs {
-    static final int WINE = 0xFF4A1816, DEEP = 0xFF281010, BRONZE = 0xFFC49646, GOLD = 0xFFE2B65C, CREAM = 0xFFF0E4C8;
+    static final int WINE = 0xFF3C8DCB, DEEP = 0xFF0E2236, BRONZE = 0xFF9ED8F7, GOLD = 0xFFBFE6FF, CREAM = 0xFFF2F9FF;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -255,7 +255,7 @@ final class Glyphs {
         }
         plate(alpha, pressed, knob * 0.1f * outline);
         if (plateColor != 0 && !pressed) fill.setColor(withAlpha(plateColor, alpha));
-        if (held && !pressed) fill.setColor(withAlpha(plateColor != 0 ? plateColor : 0xFF6A2A22, alpha));
+        if (held && !pressed) fill.setColor(withAlpha(plateColor != 0 ? plateColor : 0xFF2A6FA6, alpha));
         c.drawCircle(x, y, knob, fill);
         if (outline > 0) c.drawCircle(x, y, knob, edge);
         edge.setColor(inkColor(alpha, pressed));

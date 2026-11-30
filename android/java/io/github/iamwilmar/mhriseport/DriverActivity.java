@@ -50,7 +50,7 @@ public final class DriverActivity extends Activity {
     static final String FROM_GAME = "desde_juego";
     private static final int PICK = 1;
     private static final int PICK_DLL = 2;
-    private static final int PANEL = 0xFF201010;
+    private static final int PANEL = 0xFF0F2236;
 
     private LinearLayout list;
     private TextView status;
@@ -71,7 +71,7 @@ public final class DriverActivity extends Activity {
         TextView sub = text("  ◆  GPU driver", 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
-        close.setBackground(plate(0xFF1A0C09, 1, 2));
+        close.setBackground(plate(0xFF0A1B2C, 1, 2));
         close.setOnClickListener(v -> finish());
         top.addView(title);
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -140,7 +140,7 @@ public final class DriverActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(14), dp(10), dp(8), dp(10));
-        r.setBackground(plate(on ? 0xFF3E2616 : ROW, on ? 2 : 1, 2));
+        r.setBackground(plate(on ? 0xFF255A85 : ROW, on ? 2 : 1, 2));
         TextView mark = text(on ? "✓" : "", 18, GOLD, true);
         mark.setGravity(Gravity.CENTER);
         r.addView(mark, new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -205,7 +205,7 @@ public final class DriverActivity extends Activity {
             final boolean on = i == current;
             TextView o = text((on ? "◆  " : "") + options[i], 16, on ? GOLD : CREAM, on);
             o.setPadding(dp(14), dp(12), dp(14), dp(12));
-            o.setBackground(plate(on ? 0xFF3E2616 : ROW, on ? 2 : 1, 2));
+            o.setBackground(plate(on ? 0xFF255A85 : ROW, on ? 2 : 1, 2));
             o.setOnClickListener(v -> {
                 d.dismiss();
                 if (k != current) pick.accept(k);
@@ -442,9 +442,9 @@ public final class DriverActivity extends Activity {
     }
 
     private TextView button(String s, boolean main) {
-        TextView b = text(s, 16, main ? 0xFF281010 : CREAM, true);
+        TextView b = text(s, 16, main ? 0xFF0E2236 : CREAM, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(plate(main ? GOLD : 0xFF3E2616, 1, 4));
+        b.setBackground(plate(main ? GOLD : 0xFF255A85, 1, 4));
         return b;
     }
 

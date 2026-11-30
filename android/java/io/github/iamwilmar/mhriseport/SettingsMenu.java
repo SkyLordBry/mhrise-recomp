@@ -38,8 +38,8 @@ import java.util.function.IntSupplier;
 // are the game's switches: empty files in the game folder (runtime/src/nnsdk/nvn/flags.h) that the game checks once a
 // second. The ones only read at start-up say so in their help.
 final class SettingsMenu {
-    static final int PANEL = 0xF0201010, ROW = 0xFF2C1614, EDGE = 0xFFC49646, GOLD = 0xFFE2B65C, CREAM = 0xFFF0E4C8,
-            DIM = 0xFFB09C84, RED = 0xFFB0221E, GREEN = 0xFF508E36;
+    static final int PANEL = 0xF00F2236, ROW = 0xFF16324D, EDGE = 0xFF9ED8F7, GOLD = 0xFFBFE6FF, CREAM = 0xFFF2F9FF,
+            DIM = 0xFF8FB0C9, RED = 0xFFB0221E, GREEN = 0xFF508E36;
 
     private static int section = 0;  // last one opened (for the life of the process)
 
@@ -94,7 +94,7 @@ final class SettingsMenu {
         sub = text("", 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
-        close.setBackground(plate(0xFF1A0C09, 1, 2));
+        close.setBackground(plate(0xFF0A1B2C, 1, 2));
         close.setOnClickListener(v -> dialog.dismiss());
         top.addView(title);
         top.addView(sub, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
@@ -154,7 +154,7 @@ final class SettingsMenu {
             boolean on = k == section;
             TextView b = text(names[k], 15, on ? GOLD : CREAM, on);
             b.setPadding(dp(12), dp(11), dp(8), dp(11));
-            b.setBackground(plate(on ? 0xFF3E2616 : ROW, on ? 2 : 1, 2));
+            b.setBackground(plate(on ? 0xFF255A85 : ROW, on ? 2 : 1, 2));
             b.setOnClickListener(v -> {
                 section = k;
                 build();
@@ -1667,7 +1667,7 @@ final class SettingsMenu {
     }
 
     private void paintChip(TextView chip, boolean on) {
-        chip.setTextColor(on ? 0xFF281010 : CREAM);
+        chip.setTextColor(on ? 0xFF0E2236 : CREAM);
         chip.setBackground(plate(on ? GOLD : ROW, 1, 4));
     }
 
@@ -1943,7 +1943,7 @@ final class SettingsMenu {
         t.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
         TextView close = text("✕", 20, CREAM, false);
         close.setPadding(dp(12), dp(2), dp(12), dp(2));
-        close.setBackground(plate(0xFF1A0C09, 1, 2));
+        close.setBackground(plate(0xFF0A1B2C, 1, 2));
         close.setOnClickListener(v -> d.dismiss());
         top.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(close);
@@ -1960,9 +1960,9 @@ final class SettingsMenu {
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(dp(14), dp(12), dp(14), dp(12));
             r.setBackground(on ? gold() : plate(ROW, 1, 2));
-            TextView name = text((on ? "◆  " : "") + options[i], 16, on ? 0xFF281010 : CREAM, on);
+            TextView name = text((on ? "◆  " : "") + options[i], 16, on ? 0xFF0E2236 : CREAM, on);
             r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            if (on) r.addView(text("◆", 14, 0xFF281010, true));
+            if (on) r.addView(text("◆", 14, 0xFF0E2236, true));
             r.setOnClickListener(v -> {
                 d.dismiss();
                 if (k != current) pick.accept(k);
@@ -1987,8 +1987,8 @@ final class SettingsMenu {
 
     // Selected drop-down row: gold with a glow, like the game's menus
     private GradientDrawable gold() {
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xFFD4A43C, 0xFF8E5A22});
-        g.setStroke(dp(2), 0xFFF0D080);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xFFBFE6FF, 0xFF5AA9E6});
+        g.setStroke(dp(2), 0xFFD6F0FF);
         g.setCornerRadius(dp(2));
         return g;
     }
@@ -2170,14 +2170,14 @@ final class SettingsMenu {
     private TextView smallButton(String s) {
         TextView b = text(s, 18, CREAM, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(plate(0xFF1A0C09, 1, 2));
+        b.setBackground(plate(0xFF0A1B2C, 1, 2));
         return b;
     }
 
     private TextView button(String s, boolean main) {
-        TextView b = text(s, 16, main ? 0xFF281010 : CREAM, true);
+        TextView b = text(s, 16, main ? 0xFF0E2236 : CREAM, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(plate(main ? GOLD : 0xFF3E2616, 1, 4));
+        b.setBackground(plate(main ? GOLD : 0xFF255A85, 1, 4));
         return b;
     }
 
