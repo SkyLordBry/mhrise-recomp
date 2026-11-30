@@ -503,8 +503,8 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
 
     // ---- pictures for buttons, and layout files (the system's file picker answers in onActivityResult) ----------------
 
-    private static final int PICK_IMAGE = 41, EXPORT_LAYOUT = 42, IMPORT_LAYOUT = 43, IMPORT_MOD = 44, IMPORT_CHEATS = 45, IMPORT_DRIVER = 46, IMPORT_DLL = 47;
-    private static final int SAVE_ZIP = 48, SAVE_FOLDER = 49, CONVERT_ZIP = 50, CONVERT_FOLDER = 51, SAVE_OUT = 52, LEARN_ZIP = 53, LEARN_FOLDER = 54;
+    private static final int PICK_IMAGE = 41, EXPORT_LAYOUT = 42, IMPORT_LAYOUT = 43, IMPORT_MOD = 44, IMPORT_CHEATS = 45, IMPORT_DRIVER = 46, IMPORT_DLL = 47, IMPORT_SHADER_PAK = 48;
+    private static final int SAVE_ZIP = 49, SAVE_FOLDER = 50, CONVERT_ZIP = 51, CONVERT_FOLDER = 52, SAVE_OUT = 53, LEARN_ZIP = 54, LEARN_FOLDER = 55;
     private Controls.Ctl imageFor;      // the control a picked image goes to
     private Runnable afterPick;         // the menu or the editor's dialog, shown again
 
@@ -532,6 +532,12 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     void importMod() {
         // SAF providers disagree on MIME types for RAR and 7z. Detect the format from the contents.
         start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT_MOD);
+    }
+
+    void importShaderPak() {
+        start(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed",
+                        "application/octet-stream"}), IMPORT_SHADER_PAK);
     }
 
     void importCheats() {
@@ -563,6 +569,10 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
                 if (request == IMPORT_MOD) {
                     ModFiles.lastImported = null;
                     done = "Mod added: " + ModFiles.importArchive(getContentResolver(), uri, data);
+                }
+                else if (request == IMPORT_SHADER_PAK) {
+                    done = "Shader PAK imported: " + ModFiles.importShaderPak(getContentResolver(), uri, data)
+                            + ". It takes effect on the next game start.";
                 }
                 else if (request == IMPORT_CHEATS) done = "Cheats added: " + ModFiles.importCheats(getContentResolver(), uri, data);
                 else if (request == IMPORT_DRIVER) done = "Driver added: " + Drivers.unpack(this, uri) + ". Choose it in the list to use it.";
@@ -730,7 +740,7 @@ public final class GameActivity extends NativeActivity implements TouchPad.Host 
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
-        if (request == IMPORT_MOD || request == IMPORT_CHEATS || request == IMPORT_DRIVER || request == IMPORT_DLL) {
+        if (request == IMPORT_MOD || request == IMPORT_CHEATS || request == IMPORT_DRIVER || request == IMPORT_DLL || request == IMPORT_SHADER_PAK) {
             importInto(request, uri);
         } else if (request == SAVE_ZIP || request == SAVE_FOLDER || request == CONVERT_ZIP || request == CONVERT_FOLDER
                 || request == LEARN_ZIP || request == LEARN_FOLDER) {

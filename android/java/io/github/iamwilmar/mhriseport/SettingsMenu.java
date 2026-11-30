@@ -907,6 +907,12 @@ final class SettingsMenu {
                             + "missing without them; off with newer ARM drivers, where they stalled the GPU. Quad swaps for the game's derivatives stay on "
                             + "either way.", "在小于 32 通道的子组上使用子组操作。自动模式对 PanVK 及缺少 draw-indirect-count 的 ARM 驱动启用，以避免地面消失；新版 ARM 驱动上关闭以防 GPU 停滞。计算导数用的四元组交换始终启用。") + next,
                     new String[] {tr("Auto", "自动"), tr("On", "开"), tr("Off", "关")}, new String[] {null, "short_subgroups", "no_short_subgroups"});
+        action(tr("Import rise_shader.pak", "导入 rise_shader.pak"),
+                tr("Import a prebuilt shader cache (rise_shaders.pack, rise_shader.pak, spirv.bin), or an archive (ZIP, 7z, RAR) containing one. It takes effect on the next game start.",
+                        "导入预编译着色器缓存（rise_shaders.pack、rise_shader.pak、spirv.bin），或包含它们的压缩包（ZIP、7z、RAR）。下次启动游戏时生效。"), () -> {
+                    dialog.dismiss();
+                    activity.importShaderPak();
+                });
         header(tr("Driver workarounds", "驱动兼容选项"));
         if (gpu.adreno()) {
             note(tr("Render pass shortcuts: for flicker that only shows without Turnip's system memory rendering. Turn "

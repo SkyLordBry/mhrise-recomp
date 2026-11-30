@@ -341,6 +341,58 @@ final class ModFiles {
         return count + " file(s)" + (exefs ? " (exefs patches aren't used by this port)" : "");
     }
 
+    // A prebuilt shader cache (rise_shaders.pack / rise_shader.pak / spirv.bin), copied to the game data folder.
+    // RSPK packs and spirv.bin are written as <data>/spirv.bin (the runtime's shader cache); replacing it takes
+    // effect on the next game start.
+    static String importShaderPak(ContentResolver cr, Uri uri, File data) throws IOException {
+        String name = displayName(cr, uri);
+        Files.createDirectories(modsDir(data).toPath());
+        File work = Files.createTempDirectory(modsDir(data).toPath(), ".shader-").toFile();
+        try {
+            File in = new File(work, name != null ? name : "shader.pack");
+            try (InputStream src = cr.openInputStream(uri)) {
+                if (src == null) throw new IOException("Cannot open file");
+                Files.copy(src, in.toPath());
+            }
+            File shader = in;
+            String lower = (name != null ? name : "").toLowerCase(Locale.ROOT);
+            if (lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".rar")) {
+                Map<String, File> files = ModArchive.unpack(in, work);
+                shader = null;
+                for (Map.Entry<String, File> e : files.entrySet()) {
+                    String n = e.getKey().toLowerCase(Locale.ROOT);
+                    if (n.endsWith("/spirv.bin") || n.equals("spirv.bin") || n.endsWith("/rise_shaders.pack")
+                            || n.equals("rise_shaders.pack") || n.endsWith("/rise_shader.pak") || n.equals("rise_shader.pak")) {
+                        shader = e.getValue();
+                        if (n.endsWith("spirv.bin") || n.endsWith(".pack")) break;
+                    }
+                }
+                if (shader == null) {
+                    for (Map.Entry<String, File> e : files.entrySet()) {
+                        String n = e.getKey().toLowerCase(Locale.ROOT);
+                        if (n.endsWith(".bin") || n.endsWith(".pak") || n.endsWith(".pack")) { shader = e.getValue(); break; }
+                    }
+                }
+                if (shader == null) throw new IOException("No shader cache file found in the archive");
+            }
+            byte[] magic = new byte[8];
+            try (InputStream m = Files.newInputStream(shader.toPath())) { m.read(magic); }
+            boolean rspk = magic[0] == 'R' && magic[1] == 'S' && magic[2] == 'P' && magic[3] == 'K';
+            boolean nvspv = new String(magic, StandardCharsets.US_ASCII).startsWith("NVSPIRV1");
+            String destName = "rise_shader.pak";
+            if (rspk || shader.getName().toLowerCase(Locale.ROOT).endsWith(".pack")) destName = "rise_shaders.pack";
+            else if (nvspv || shader.getName().toLowerCase(Locale.ROOT).endsWith(".bin")) destName = "spirv.bin";
+            File dest = new File(data, destName);
+            Files.copy(shader.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            if (rspk) { // also keep the common name the setting mentions
+                Files.copy(shader.toPath(), new File(data, "rise_shader.pak").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            return destName + " (" + (dest.length() / (1024 * 1024)) + " MB)";
+        } finally {
+            deleteTree(work);
+        }
+    }
+
     // One cheat file (.txt), into a mod of its own name: mods/<name>/cheats/<build id>.txt. A file named after another
     // build ID is for another version of the game, and isn't taken.
     static String importCheats(ContentResolver cr, Uri uri, File data) throws IOException {
