@@ -1075,24 +1075,7 @@ final class SettingsMenu {
                     dialog.dismiss();
                     activity.importLayout();
                 });
-        action(tr("PPSSPP layout", "PPSSPP 布局"),
-                tr("Round translucent buttons laid out like PPSSPP: D-pad and stick on the left, face buttons in a diamond on the right, "
-                + "L / R in the top corners and − / + at the bottom. Replaces the positions and look of the main controls; "
-                + "you can still adjust each one in Edit layout.", "采用 PPSSPP 风格：左侧方向键与摇杆，右侧菱形排列的功能键，顶部 L / R，底部 − / +。会替换主要控件的位置和外观，之后仍可在编辑布局中调整。"),
-                () -> {
-                    cfg.applyPpsspp();
-                    changed();
-                    build();
-                });
-        action(tr("Mobile action layout", "手机动作布局"),
-                tr("A phone-first layout like the official mobile version: one big stick on the left, camera by swiping, "
-                + "and X / A / B / Y as a large diamond under the right thumb, with ZL / ZR (Wirebugs) above and L / R in the top "
-                + "corners. Hides the right stick, L3, R3 and MOD; your combos keep their places.", "手机优先布局：左侧大摇杆，滑动屏幕转动镜头，右侧大拇指处大号 X / A / B / Y 菱形键，上方 ZL / ZR（翔虫），顶角 L / R。隐藏右摇杆、L3、R3 与 MOD；组合键位置不变。"),
-                () -> {
-                    cfg.applyMobile();
-                    changed();
-                    build();
-                });
+
         action(tr("Reset layout", "重置布局"),
                 tr("The traditional layout, every control in its place and at its size.", "将所有控件恢复到默认位置与大小。"),
                 () -> {

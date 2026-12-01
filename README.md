@@ -113,10 +113,7 @@ may stutter while its shaders are translated and compiled; they are cached for t
     zone, the tap for L3 / R3, and camera swipe and its speed (to turn the camera with a stick instead, show the right
     stick in *Edit layout* and turn camera swipe off).
   - *Edit layout:* drag each control where you want it, change its size or hide it from the bar at the top, or put the
-    traditional layout back. *PPSSPP layout* and *Mobile action layout* replace the places and looks of the main
-    controls in one go: the second is phone-first, with one big left stick, camera swipe, a large X / A / B / Y diamond
-    under the right thumb and the right stick, L3, R3 and MOD hidden (combos keep their places). *Edit* opens the chosen
-    control, any of them: its size, opacity and outline width, a
+    traditional layout back. *Edit* opens the chosen control, any of them: its size, opacity and outline width, a
     plate colour, and a picture of yours instead of its drawing (any image: the app keeps a 256-pixel copy), either
     cut to the control's shape or in its own shape, where only the picture itself takes touches. A stick's picture is
     its knob, and its shape is its base's. Buttons and the menu also get a shape (circle, rounded square, square), an
