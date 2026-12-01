@@ -259,6 +259,11 @@ final class SettingsMenu {
                 tr("AMD FSR 1 takes the 720p picture to the screen sharper than a plain scale. Off: linear scaling, a "
                         + "little cheaper.", "使用 AMD FSR 1 将 720p 画面放大至屏幕。关闭后采用开销较低的线性缩放。"),
                 "no_fsr", true);
+        flag(tr("Snapdragon GSR 1 (instead of FSR)", "Snapdragon GSR 1（替代 FSR）"),
+                tr("Qualcomm's Snapdragon Game Super Resolution 1: a single-pass upscale with edge sharpening, built for "
+                        + "Adreno GPUs and a little lighter than FSR. Needs FSR upscaling on. Try both and keep the one that "
+                        + "looks better.", "高通 Snapdragon Game Super Resolution 1：单次处理的放大与边缘锐化，为 Adreno GPU 设计，开销略低于 FSR。需开启 FSR 超分辨率。"),
+                "sgsr1", false);
 
         header(tr("Picture", "图像"));
         final String[] caps = {null, "fps_20", "fps_25", "fps_40", "fps_45", "60fps"};
@@ -2208,7 +2213,7 @@ final class SettingsMenu {
         "no_return_mali", "no_return_qualcomm", "no_robust", "no_count_check", "no_safe_translation", "no_shadows", "no_short_subgroups",
         "no_shuffle_qualcomm", "no_spirv_opt_brx", "no_tess", "tess_accurate", "tess_fast", "no_area", "no_deferred_clear", "no_store_ops", "no_ubwc", "no_warmup", "perf_stats", "resolution_240", "resolution_360",
         "resolution_432", "resolution_480", "resolution_576", "resolution_648", "resolution_720", "shadow_cache",
-        "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
+        "sgsr1", "shadow_half", "shadow_quarter", "short_subgroups", "single_thread_pipelines", "small_object_culling",
         "texture_bias_1", "texture_bias_2", "tv_mode", "ultrawide", "verbose_log", "wide_view",
     };
 

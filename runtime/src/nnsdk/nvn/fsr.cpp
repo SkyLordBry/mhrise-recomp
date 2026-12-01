@@ -51,6 +51,27 @@ public:
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0,
                              nullptr, 0, nullptr);
 
+        if (NVN_FLAG("sgsr1") && sgsr_.pipeline) {
+            // Snapdragon GSR 1: one pass src -> out_ (no EASU / RCAS, mid_ stays unused).
+            const float siw = static_cast<float>(in.width), sih = static_cast<float>(in.height);
+            const float svw = static_cast<float>(viewport.width), svh = static_cast<float>(viewport.height);
+            const float sow = static_cast<float>(out.width), soh = static_cast<float>(out.height);
+            const uint32_t sg[8] = {as_uint(1.0f / siw), as_uint(1.0f / sih), as_uint(siw), as_uint(sih),
+                                    as_uint(svw / sow / siw), as_uint(svh / soh / sih), 0, 0};
+            dispatch(cmd, sgsr_, src, out_.view, sg, sizeof sg, out);
+            VkMemoryBarrier sb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            sb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+            sb.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &sb, 0,
+                                 nullptr, 0, nullptr);
+            VkImageCopy sr{};
+            sr.srcSubresource = sr.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            sr.extent = {out.width, out.height, 1};
+            sr.dstOffset = {at.x, at.y, 0};
+            vkCmdCopyImage(cmd, out_.image, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &sr);
+            return true;
+        }
+
         // EASU: de src (in) a mid_ (out). Las constantes, como FsrEasuCon de ffx_fsr1.h.
         // con0 va con la zona que se escala (viewport) y el resto con el tamaño de la textura, como en FsrEasuCon.
         const float iw = static_cast<float>(in.width), ih = static_cast<float>(in.height);
@@ -140,7 +161,12 @@ private:
         if (!half &&
             (!pipeline(easu_, k_fsr_easu_spv, sizeof k_fsr_easu_spv) || !pipeline(rcas_, k_fsr_rcas_spv, sizeof k_fsr_rcas_spv)))
             return fail("no se crearon sus pipelines");
-        NVN_LOG("fsr: listo (EASU + RCAS, %s)\n", half ? "FP16" : "FP32");
+        // Snapdragon GSR 1 (optional, <data>/sgsr1): a failure here only leaves FSR in charge.
+        if (!pipeline(sgsr_, k_sgsr1_spv, sizeof k_sgsr1_spv)) {
+            sgsr_ = {};
+            NVN_LOG("sgsr1: its pipeline wasn't created, FSR stays\n");
+        }
+        NVN_LOG("fsr: listo (EASU + RCAS, %s%s)\n", half ? "FP16" : "FP32", sgsr_.pipeline ? ", SGSR 1 available" : "");
         return true;
     }
 
@@ -241,7 +267,7 @@ private:
     VkSampler sampler_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout layout_ = VK_NULL_HANDLE;
-    Pass easu_, rcas_;
+    Pass easu_, rcas_, sgsr_;
     Image mid_, out_;
     VkExtent2D extent_{};
 };
