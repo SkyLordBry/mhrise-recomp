@@ -535,9 +535,9 @@ final class SettingsMenu {
         header(tr("GPU work", "GPU 负载"));
         flag(tr("Skip empty GPU barriers", "跳过空 GPU 屏障"),
                 tr("About half of the GPU's full stops in a frame come right after another one with nothing in between, and "
-                        + "still make the GPU wait and flush. On: those are skipped (less waiting, a little less heat). Off "
-                        + "by default: if graphics glitch with it on, turn it off. Applies at once.", "省略中间没有任务的连续 GPU 屏障，减少等待与发热。默认关闭，若开启后画面异常可关闭。立即生效。"),
-                "tight_barriers", false);
+                        + "still make the GPU wait and flush. On: those are skipped (less waiting, a little less heat). On "
+                        + "by default: if graphics glitch with it, turn it off. Applies at once.", "省略中间没有任务的连续 GPU 屏障，减少等待与发热。默认开启，若画面异常可关闭。立即生效。"),
+                "no_tight_barriers", true);
         flag(tr("Lighter GPU barriers", "更轻的 GPU 屏障"),
                 tr("Many of the game's GPU stops in a hunt only ask the GPU to finish drawing pixels before drawing more. "
                         + "On: those wait for the pixel work only instead of the whole GPU (less waiting, a little "

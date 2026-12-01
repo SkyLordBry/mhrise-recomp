@@ -1676,8 +1676,8 @@ private:
     // work_after_pass_: se grabó algo desde el final del último pase (o la última barrera). Su dependencia externa (todos
     // los gráficos del pase -> todos los comandos, escrituras -> lecturas y escrituras) encadena con la del principio (todos
     // los comandos de antes -> el pase): ordena lo grabado antes del final del pase con todo lo que venga, como una barrera
-    // completa. <datos>/tight_barriers (en vivo): se salta la que no ordena nada; <datos>/tight_barriers_pass: también
-    // la que solo tiene detrás el final de un pase (cortes por barreras de NVN, dispatch tras un pase). Apagadas por
+    // completa. On by default: se salta la que no ordena nada (<datos>/no_tight_barriers lo apaga); <datos>/tight_barriers_pass:
+    // también la que solo tiene detrás el final de un pase (cortes por barreras de NVN, dispatch tras un pase). Apagada por
     // defecto; el perfil cuenta las que se saltarían aunque no se salten.
     bool gpu_work_ = true, work_after_pass_ = true;
     void note_gpu_work() { gpu_work_ = work_after_pass_ = true; }
@@ -3690,8 +3690,8 @@ void Executor::read_flags() {
     scan_per_pass_ = NVN_FLAG("inspect_per_pass");
     // A full barrier with nothing recorded since the last one orders nothing; the driver still drains the GPU and
     // flushes its caches for it (on Turnip, a wait for idle each). About half of the ~250 a frame in MH Rise are those.
-    // Off by default (Settings → Performance → Skip empty GPU barriers: <datos>/tight_barriers).
-    skip_redundant_barriers_ = pass_end_is_barrier_ || NVN_FLAG("tight_barriers");
+    // On by default (Settings → Performance → Skip empty GPU barriers: <datos>/no_tight_barriers to disable).
+    skip_redundant_barriers_ = pass_end_is_barrier_ || !NVN_FLAG("no_tight_barriers");
     // NVN's barrier takes bits: 0x1-0x8 order work (primitives, fragments, fragments of the same tile, indirect data),
     // 0x10-0x80 only invalidate the GPU's caches (textures, shader code, texture descriptors, ZCull). With
     // <datos>/barrier_bits (off by default) they count: one that orders nothing is dropped (the caches it names don't
