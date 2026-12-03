@@ -85,8 +85,8 @@ void open_spirv_cache() {
         const char* data = getenv("NIER_DATA");
         nvn::spirv_cache::global().open(std::string(data ? data : "/sdcard/NieR") + "/spirv.bin", NVN_TRADUCTOR_HUELLA);
         // Prewarm list: direcciones de shader a traducir antes de que el juego las necesite.
-        const char* prewarm_path = std::string(data ? data : "/sdcard/NieR") + "/prewarm.txt";
-        FILE* f = fopen(prewarm_path, "r");
+        std::string prewarm_path = std::string(data ? data : "/sdcard/NieR") + "/prewarm.txt";
+        FILE* f = fopen(prewarm_path.c_str(), "r");
         if (f) {
             char line[128];
             while (fgets(line, sizeof line, f)) {
