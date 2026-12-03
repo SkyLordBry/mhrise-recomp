@@ -86,6 +86,11 @@ private:
 extern int g_window_origin_mode;
 extern int g_depth_mode;
 
+// Precarga un shader en segundo plano (código + sección de control). Se traduce a SPIR-V y se deja en la caché
+// para que el primer dibujo no espere la traducción. Se llama desde nvnProgramSetShaders cuando la dirección está
+// en <datos>/prewarm.txt, o desde el juego al entrar en una nueva zona.
+void prewarm_stage(uint64_t code, const void* control);
+
 }  // namespace nvn
 
 #define NVN_PROC(fn) static ::nvn::ProcRegistrar nvn_proc_##fn(#fn, reinterpret_cast<void*>(&fn))

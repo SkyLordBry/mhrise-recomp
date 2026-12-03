@@ -2,6 +2,7 @@
 // Parte de nn::os que otros módulos de libnnsdk reutilizan (cxx.cpp monta std::mutex encima).
 
 #include <cstddef>
+#include <sched.h>
 
 #include "nnsdk/types.h"
 
@@ -39,3 +40,15 @@ int64_t wait_clock_ns();
 void log_slow_wait(const char* what, const void* object, int64_t start_ns, const void* caller);
 void log_signal(const char* what, const void* object, const void* caller);
 }  // namespace nnsdk
+
+namespace nvn {
+
+// Máscara de núcleos grandes. Igual que nnsdk::os::cpu_masks().big.
+const cpu_set_t& fast_core_mask();
+bool cpu_fast_mask_usable();
+
+// Pone este hilo en los núcleos grandes (si hay al menos dos frecuencias máximas
+// y no_affinity no está activo). Devuelve true si se aplicó.
+bool pin_to_fast_cores();
+
+}  // namespace nvn

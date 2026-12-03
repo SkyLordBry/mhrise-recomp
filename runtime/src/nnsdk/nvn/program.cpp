@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <fstream>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -33,6 +34,7 @@
 #include "nnsdk/nvn/flags.h"
 #include "nnsdk/nvn/objects.h"
 #include "nnsdk/nvn/spirv_cache.h"
+#include "nnsdk/os.h"
 #include "nvn_shader.h"
 #include "nvn_traductor_huella.h"  // NVN_TRADUCTOR_HUELLA (la genera runtime/recompiler/CMakeLists.txt)
 
@@ -53,6 +55,9 @@ std::atomic<int> g_translated{0}, g_failed{0};
 // el mismo código y cada uno se traduce (2,5-4 ms en NvnSubmit) y lleva sus propias pipelines (ver translate_stage).
 std::mutex g_prints_mutex;
 std::unordered_set<uint64_t> g_prints;
+// Dirección(es) de código de shader a precargar al arrancar (una por línea, en hex, en <datos>/prewarm.txt).
+std::unordered_set<uint64_t> g_prewarm_addresses;
+std::mutex g_prewarm_mutex;
 std::atomic<int64_t> g_translate_us{0};
 std::atomic<int> g_cache_hits{0};
 std::atomic<int64_t> g_cache_us{0};
@@ -79,6 +84,22 @@ void open_spirv_cache() {
         if (NVN_FLAG("no_spirv_cache")) return;
         const char* data = getenv("NIER_DATA");
         nvn::spirv_cache::global().open(std::string(data ? data : "/sdcard/NieR") + "/spirv.bin", NVN_TRADUCTOR_HUELLA);
+        // Prewarm list: direcciones de shader a traducir antes de que el juego las necesite.
+        const char* prewarm_path = std::string(data ? data : "/sdcard/NieR") + "/prewarm.txt";
+        FILE* f = fopen(prewarm_path, "r");
+        if (f) {
+            char line[128];
+            while (fgets(line, sizeof line, f)) {
+                // Líneas: dirección hexadecimal (opcionalmente seguida de espacios/comentario)
+                uint64_t addr = 0;
+                if (sscanf(line, "%llx", &addr) == 1 && addr) {
+                    std::lock_guard lock(g_prewarm_mutex);
+                    g_prewarm_addresses.insert(addr);
+                }
+            }
+            fclose(f);
+            NVN_LOG("prewarm: %zu direcciones de shader en %s\n", g_prewarm_addresses.size(), prewarm_path);
+        }
     });
 }
 
@@ -788,7 +809,7 @@ std::unordered_set<uint64_t> g_prefetch_seen;  // código y sección de control 
 void prefetch_loop() {
     pthread_setname_np(pthread_self(), "PrecargaShaders");
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 10);  // por debajo de los hilos del juego
-    nvn::pin_background_thread();  // núcleos pequeños (el que lo crea puede ser un hilo crítico)
+    nvn::pin_to_fast_cores();  // núcleos grandes: traducción más rápida al aparecer un efecto nuevo
     t_prefetch = true;
     for (;;) {
         PrefetchJob job;
@@ -859,10 +880,13 @@ std::mutex g_async_mutex;
 std::condition_variable g_async_cv;
 std::deque<std::pair<uint64_t, std::pair<uint64_t, const void*>>> g_async_queue;  // (id, (code, control))
 std::unordered_map<uint64_t, AsyncShader> g_async;
+// Direcciones en prewarm.txt ya en cola de traducción asíncrona (evita duplicar).
+std::unordered_set<uint64_t> g_async_prewarmed;
 
 void async_shader_loop() {
     pthread_setname_np(pthread_self(), "ShaderAsync");
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 5);
+    nvn::pin_to_fast_cores();  // traducción en núcleos grandes: menos tirón al aparecer un efecto nuevo
     t_prefetch = true;  // (its failures aren't counted or dumped: the executor translates those itself)
     for (;;) {
         std::pair<uint64_t, std::pair<uint64_t, const void*>> job;
@@ -939,6 +963,21 @@ bool nvn::ensure_translated(ProgramStage& stage) {
         translate_stage(stage);
     }
     return stage.module != VK_NULL_HANDLE;
+}
+
+// Precarga un shader (código + sección de control) en segundo plano: lo traduce a SPIR-V y lo deja en la caché
+// para que, cuando el juego lo enlace por primera vez, no haya tirón. Se llama desde nvnProgramSetShaders cuando
+// la dirección está en <datos>/prewarm.txt, o desde el área de juego al entrar en una nueva zona.
+void nvn::prewarm_stage(uint64_t code, const void* control) {
+    if (!code || !control) return;
+    const uint64_t id = code ^ (reinterpret_cast<uint64_t>(control) * 0x9E3779B97F4A7C15ull);
+    {
+        std::lock_guard lock(g_async_mutex);
+        if (g_async.find(id) != g_async.end()) return;  // ya está en cola o traducida
+        g_async[id].state = 1;
+        g_async_queue.emplace_back(id, std::make_pair(code, control));
+    }
+    g_async_cv.notify_one();
 }
 
 bool nvn::use_stripped_module(const ProgramStage& stage) {
@@ -1263,7 +1302,23 @@ nvn::Boolean nvnProgramSetShaders(void* program, int count, const ShaderData* st
         release_program_stages(entry->program);
         install(*entry);
     }
-    for (int k = 0; k < count; ++k) prefetch(stages[k].code, stages[k].control);
+    for (int k = 0; k < count; ++k) {
+        prefetch(stages[k].code, stages[k].control);
+        // Prewarm list: si esta dirección está en <datos>/prewarm.txt, forzar la traducción aunque
+        // shader_preload esté apagado, para que esté lista antes del primer dibujo.
+        {
+            std::lock_guard lock(g_prewarm_mutex);
+            if (g_prewarm_addresses.count(stages[k].code)) {
+                std::lock_guard lock2(g_async_mutex);
+                uint64_t id = stages[k].code ^ (reinterpret_cast<uint64_t>(stages[k].control) * 0x9E3779B97F4A7C15ull);
+                if (g_async_prewarmed.insert(id).second) {
+                    g_async[id].state = 1;
+                    g_async_queue.emplace_back(id, std::make_pair(stages[k].code, stages[k].control));
+                }
+            }
+        }
+        g_async_cv.notify_one();
+    }
     return 1;
 }
 void nvnProgramSetDebugLabel(void*, const char*) {}
