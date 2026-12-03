@@ -809,7 +809,7 @@ std::unordered_set<uint64_t> g_prefetch_seen;  // código y sección de control 
 void prefetch_loop() {
     pthread_setname_np(pthread_self(), "PrecargaShaders");
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 10);  // por debajo de los hilos del juego
-    nvn::pin_to_fast_cores();  // núcleos grandes: traducción más rápida al aparecer un efecto nuevo
+    pin_to_fast_cores();  // núcleos grandes: traducción más rápida al aparecer un efecto nuevo
     t_prefetch = true;
     for (;;) {
         PrefetchJob job;
@@ -915,7 +915,7 @@ bool pin_to_fast_cores() {
 void async_shader_loop() {
     pthread_setname_np(pthread_self(), "ShaderAsync");
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 5);
-    nvn::pin_to_fast_cores();  // traducción en núcleos grandes: menos tirón al aparecer un efecto nuevo
+    pin_to_fast_cores();  // traducción en núcleos grandes: menos tirón al aparecer un efecto nuevo
     t_prefetch = true;  // (its failures aren't counted or dumped: the executor translates those itself)
     for (;;) {
         std::pair<uint64_t, std::pair<uint64_t, const void*>> job;
