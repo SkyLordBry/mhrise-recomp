@@ -2,7 +2,6 @@
 // Parte de nn::os que otros módulos de libnnsdk reutilizan (cxx.cpp monta std::mutex encima).
 
 #include <cstddef>
-#include <sched.h>
 
 #include "nnsdk/types.h"
 

@@ -651,24 +651,6 @@ void release_inherited_masks(const CpuMasks& m) {
     closedir(dir);
 }
 
-namespace nvn {
-
-const cpu_set_t& fast_core_mask() {
-    return cpu_masks().big;
-}
-
-bool cpu_fast_mask_usable() {
-    return cpu_masks().usable;
-}
-
-bool pin_to_fast_cores() {
-    const CpuMasks& m = cpu_masks();
-    if (!m.usable || affinity_off()) return false;
-    return sched_setaffinity(0, sizeof m.big, &m.big) == 0;
-}
-
-}  // namespace nvn
-
 bool critical_name(const char* name) { return strcmp(name, "MainDraw") == 0; }
 
 void set_pthread_name(pthread_t thread, const char* name) {

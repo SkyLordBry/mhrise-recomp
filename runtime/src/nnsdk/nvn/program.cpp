@@ -7,6 +7,7 @@
 // no se vuelve a traducir, ni en esta partida ni en las siguientes con el mismo traductor.
 
 #include <pthread.h>
+#include <sched.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
@@ -34,7 +35,6 @@
 #include "nnsdk/nvn/flags.h"
 #include "nnsdk/nvn/objects.h"
 #include "nnsdk/nvn/spirv_cache.h"
-#include "nnsdk/os.h"
 #include "nvn_shader.h"
 #include "nvn_traductor_huella.h"  // NVN_TRADUCTOR_HUELLA (la genera runtime/recompiler/CMakeLists.txt)
 
@@ -882,6 +882,35 @@ std::deque<std::pair<uint64_t, std::pair<uint64_t, const void*>>> g_async_queue;
 std::unordered_map<uint64_t, AsyncShader> g_async;
 // Direcciones en prewarm.txt ya en cola de traducción asíncrona (evita duplicar).
 std::unordered_set<uint64_t> g_async_prewarmed;
+
+// Pone este hilo en los núcleos grandes (si hay al menos dos frecuencias máximas
+// y no_affinity no está activo). Devuelve true si se aplicó.
+bool pin_to_fast_cores() {
+    const char* data = getenv("NIER_DATA") ?: "";
+    if (NVN_FLAG("no_affinity")) return false;
+    // Lee /proc/self/status para la máscara de afinidad actual y /sys para frecuencias.
+    cpu_set_t big, all;
+    CPU_ZERO(&big);
+    CPU_ZERO(&all);
+    const long n = sysconf(_SC_NPROCESSORS_CONF);
+    if (n <= 0 || n > 64) return false;
+    unsigned long lowest = ~0ul;
+    std::vector<unsigned long> freq(n);
+    for (long cpu = 0; cpu < n; cpu++) {
+        CPU_SET(cpu, &all);
+        char path[80];
+        snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%ld/cpufreq/cpuinfo_max_freq", cpu);
+        if (FILE* f = fopen(path, "r")) {
+            if (fscanf(f, "%lu", &freq[cpu]) != 1) freq[cpu] = 0;
+            fclose(f);
+        }
+        if (freq[cpu] && freq[cpu] < lowest) lowest = freq[cpu];
+    }
+    for (long cpu = 0; cpu < n; cpu++)
+        if (freq[cpu] && freq[cpu] > lowest) CPU_SET(cpu, &big);
+    if (CPU_COUNT(&big) < 1) return false;
+    return sched_setaffinity(0, sizeof big, &big) == 0;
+}
 
 void async_shader_loop() {
     pthread_setname_np(pthread_self(), "ShaderAsync");
