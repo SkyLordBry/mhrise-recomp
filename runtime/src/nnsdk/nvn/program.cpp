@@ -806,6 +806,8 @@ std::condition_variable g_prefetch_cv;
 std::deque<PrefetchJob> g_prefetch_queue;
 std::unordered_set<uint64_t> g_prefetch_seen;  // código y sección de control ya encolados (2200 etapas, ~500 códigos)
 
+bool pin_to_fast_cores();  // núcleos grandes: traducción más rápida
+
 void prefetch_loop() {
     pthread_setname_np(pthread_self(), "PrecargaShaders");
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 10);  // por debajo de los hilos del juego
