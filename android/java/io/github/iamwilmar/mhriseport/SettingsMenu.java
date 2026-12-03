@@ -549,7 +549,12 @@ final class SettingsMenu {
                         + "not what they are now), and textures the CPU rewrites are checked every other frame. Less CPU time "
                         + "in busy places, but old glitches can come back: blood as big patches, magnified particles, a texture "
                         + "a frame late. Applies at once.", "以准确性换取速度：按游戏存放纹理的位置查找每次绘制的纹理，CPU 改写的纹理隔帧检查。人多的场景 CPU 负担更低，但旧问题可能重现：血迹变成大块、粒子被放大、纹理晚一帧更新。立即生效。"),
-                "fast_textures", false);
+                "fast_textures", true);
+        flag(tr("Shader preload", "Precarga de shaders"),
+                tr("Translates shaders in the background before the game needs them. Reduces hitches when new effects "
+                        + "or areas appear for the first time. Takes effect on the next start.", "Traducir los shaders en segundo plano antes de que el juego los necesite. Reduce los tirones cuando aparecen "
+                        + "efectos o áreas nuevas por primera vez. Tiene efecto en el próximo inicio."),
+                "shader_preload", false);
         exclusive(tr("Pipeline worker threads", "管线编译线程数"),
                 tr("Threads available to build GPU pipelines. More can finish shader warm-up sooner. "
                         + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),
@@ -2201,7 +2206,7 @@ final class SettingsMenu {
 
     // Every switch the menu has ever written as its own file, so Restore default settings clears old folders too.
     private static final String[] SWITCHES = {
-        "60fps", "adreno_turbo", "fast_textures", "cutout", "system_bars", "cool_down", "no_hud_heat", "no_tight_barriers", "tight_barriers", "barrier_bits", "int_attribs", "gpu_unswizzle", "async_present", "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4", "fg_target_60", "fg_target_90", "fg_target_120", "dynamic_state", "vertex_input_state",
+        "60fps", "adreno_turbo", "fast_textures", "shader_preload", "cutout", "system_bars", "cool_down", "no_hud_heat", "no_tight_barriers", "tight_barriers", "barrier_bits", "int_attribs", "gpu_unswizzle", "async_present", "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4", "fg_target_60", "fg_target_90", "fg_target_120", "dynamic_state", "vertex_input_state",
         "no_dynamic_state", "astc_cache_in_data_folder", "bc_astc", "aspect_16_10", "aspect_21_9", "aspect_4_3", "aspect_stretch", "bindless_arrays", "breadcrumbs",
         "capture_button", "count_check", "depth_gequal", "dock_mode", "effects_lower", "effects_lowest", "fast_depth", "fps_20", "fps_25", "fps_40",
         "fps_45", "gpu_occlusion", "hud_battery", "hud_cpu", "hud_frametime", "hud_gpu", "hud_ram", "hud_shaders", "no_hud_battery", "no_hud_cpu",
