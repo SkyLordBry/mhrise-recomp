@@ -98,7 +98,7 @@ void open_spirv_cache() {
                 }
             }
             fclose(f);
-            NVN_LOG("prewarm: %zu direcciones de shader en %s\n", g_prewarm_addresses.size(), prewarm_path);
+            NVN_LOG("prewarm: %zu direcciones de shader en %s\n", g_prewarm_addresses.size(), prewarm_path.c_str());
         }
     });
 }
