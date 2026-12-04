@@ -560,6 +560,12 @@ final class SettingsMenu {
                         + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),
                 new String[] {tr("2 (default)", "2（默认）"), "1", "3", "4"},
                 new String[] {null, "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4"});
+        flag(tr("Single thread pipelines", "单线程管线"),
+                tr("Force all pipeline compilation to happen on the main thread. Off lets background threads compile "
+                        + "pipelines while the game runs, avoiding hitches when new effects appear. On makes compilation "
+                        + "synchronous, which is slower but can avoid some driver bugs on certain phones. Next start.",
+                        "强制管线编译在主线程进行。关闭可让后台线程编译管线，避免新特效出现时的卡顿。开启是同步编译，较慢但可避免某些手机上的驱动问题。下次启动生效。"),
+                "single_thread_pipelines", false);
         flag(tr("Asynchronous presentation", "异步呈现"),
                 tr("Puts each finished frame on screen from a thread of its own (like Eden's setting), so the renderer starts "
                         + "the next frame instead of waiting for the screen. Can give a few fps back on a busy phone. Off by "
